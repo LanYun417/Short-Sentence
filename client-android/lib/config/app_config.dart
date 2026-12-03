@@ -52,9 +52,10 @@ class AppConfig {
     return '$base$path';
   }
 
-  /// 请求超时。AI 流式接口首包可能较慢，连接超时给宽一些。
+  /// 普通接口超时：断网/服务异常时 20 秒内给出可重试错误，不让用户一直转圈。
+  /// AI 流式接口在 [AiApi] 内单独放宽到 5 分钟。
   static const Duration connectTimeout = Duration(seconds: 15);
-  static const Duration receiveTimeout = Duration(seconds: 60);
+  static const Duration receiveTimeout = Duration(seconds: 20);
 
   /// 当前构建的 versionCode（整数部分），用于和服务端最新上架版本比较。
   ///

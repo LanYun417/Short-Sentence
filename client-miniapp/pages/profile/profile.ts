@@ -9,6 +9,7 @@ import { exportMyData, writeExportFile } from '../../services/profile';
 import type { ClientUserProfile } from '../../services/types';
 import { fetchProfile, isLoggedIn, logout, sessionReady } from '../../utils/auth';
 import { showError, toast } from '../../utils/feedback';
+import { isFresh, markFresh } from '../../utils/freshness';
 import { absoluteUrl, initialOf } from '../../utils/format';
 import { goLogin } from '../../utils/nav';
 import { syncNoticeBadge } from '../../utils/notice-badge';
@@ -77,6 +78,9 @@ const ROUTES: Record<string, string> = {
   edit: '/pages/profile-edit/profile-edit',
 };
 
+/** 上一次成功刷新时间：Tab 间快速切换复用当前资料。 */
+const REFRESH_TTL = 15_000;
+
 interface ProfileData {
   user: ClientUserProfile | null;
   avatarUrl: string;
@@ -86,6 +90,8 @@ interface ProfileData {
   streakText: string;
   achievementText: string;
   version: string;
+  /** 是否已完成过一次资料加载（决定 onShow 是否静默刷新） */
+  loaded: boolean;
   /** 未读公告数（通知入口上的小红点） */
   noticeUnread: number;
   group1: MenuItem[];
@@ -95,7 +101,7 @@ interface ProfileData {
 
 interface ProfileCustom {
   applyUser(user: ClientUserProfile | null): void;
-  refresh(): Promise<void>;
+  refresh(silent?: boolean): Promise<void>;
   shareFile(filePath: string): void;
   onMenu(event: WechatMiniprogram.TouchEvent): void;
   onExport(): Promise<void>;
@@ -115,6 +121,7 @@ Page<ProfileData, ProfileCustom>({
     streakText: '0',
     achievementText: '0',
     version: '1.0.0',
+    loaded: false,
     noticeUnread: 0,
     group1: menuGroup(1),
     group2: menuGroup(2),
@@ -139,11 +146,14 @@ Page<ProfileData, ProfileCustom>({
       return;
     }
     this.applyUser(getCachedUser());
-    void this.refresh();
+    if (this.data.loaded && isFresh('profile', REFRESH_TTL)) {
+      return;
+    }
+    void this.refresh(this.data.loaded);
   },
 
   onPullDownRefresh() {
-    void this.refresh().finally(() => {
+    void this.refresh(false).finally(() => {
       wx.stopPullDownRefresh();
     });
   },
@@ -159,8 +169,8 @@ Page<ProfileData, ProfileCustom>({
     });
   },
 
-  /** 并行拉取资料 / 成长 / 打卡摘要 / 未读数。 */
-  async refresh() {
+  /** 并行拉取资料 / 成长 / 打卡摘要 / 未读数（silent 时不弹错误 toast）。 */
+  async refresh(silent = false) {
     try {
       const [user, overview, checkin, unread] = await Promise.all([
         fetchProfile().catch(() => null),
@@ -176,9 +186,13 @@ Page<ProfileData, ProfileCustom>({
         streakText: checkin ? String(checkin.streak) : '0',
         achievementText: overview ? `${overview.unlockedAchievements}/${overview.totalAchievements}` : '0',
         noticeUnread: unread,
+        loaded: true,
       });
+      markFresh('profile');
     } catch (error) {
-      showError(error);
+      if (!silent) {
+        showError(error);
+      }
     }
   },
 

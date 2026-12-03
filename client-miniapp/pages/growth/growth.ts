@@ -6,6 +6,7 @@ import { fetchMemoryStats } from '../../services/question';
 import type { GamifyAchievement, MemoryStats } from '../../services/types';
 import { isLoggedIn, sessionReady } from '../../utils/auth';
 import { showError } from '../../utils/feedback';
+import { isFresh, markFresh } from '../../utils/freshness';
 import { absoluteUrl } from '../../utils/format';
 import { goLogin, goPractice } from '../../utils/nav';
 import { selectTabBar } from '../../utils/tabbar';
@@ -49,10 +50,13 @@ interface GrowthData {
 }
 
 interface GrowthCustom {
-  refresh(): Promise<void>;
+  refresh(silent?: boolean): Promise<void>;
   /** 从记忆卡直接开刷到期复习题 */
   onStartReview(): void;
 }
+
+/** 上一次成功刷新时间：Tab 页来回切换时不重复打接口。 */
+const REFRESH_TTL = 30_000;
 
 Page<GrowthData, GrowthCustom>({
   data: {
@@ -81,17 +85,20 @@ Page<GrowthData, GrowthCustom>({
       goLogin();
       return;
     }
-    void this.refresh();
+    if (!this.data.loading && isFresh('growth', REFRESH_TTL)) {
+      return;
+    }
+    void this.refresh(!this.data.loading);
   },
 
   onPullDownRefresh() {
-    void this.refresh().finally(() => {
+    void this.refresh(false).finally(() => {
       wx.stopPullDownRefresh();
     });
   },
 
-  /** 拉取成长概览与记忆统计。 */
-  async refresh() {
+  /** 拉取成长概览与记忆统计（silent 时不弹错误 toast，保留旧数据）。 */
+  async refresh(silent = false) {
     try {
       // 记忆统计是「锦上添花」：单独失败只丢那块卡片，不能让整个成长页报错
       const [overview, memory] = await Promise.all([fetchGamifyOverview(), fetchMemoryStats().catch(() => null)]);
@@ -145,9 +152,12 @@ Page<GrowthData, GrowthCustom>({
         })),
         loading: false,
       });
+      markFresh('growth');
     } catch (error) {
       this.setData({ loading: false });
-      showError(error);
+      if (!silent) {
+        showError(error);
+      }
     }
   },
 

@@ -8,6 +8,7 @@ import { claimTodayCard, fetchMissingCards, fetchMyCards } from '../../services/
 import type { SentenceCard } from '../../services/types';
 import { isLoggedIn, sessionReady } from '../../utils/auth';
 import { showError, toast, toastSuccess } from '../../utils/feedback';
+import { invalidateFresh } from '../../utils/freshness';
 import { absoluteUrl } from '../../utils/format';
 import { goLogin, goPractice } from '../../utils/nav';
 
@@ -148,6 +149,7 @@ Page<CardsData, CardsCustom>({
         return;
       }
       toastSuccess('句签已领取');
+      invalidateFresh('index');
       await this.refresh();
       // 新领到的卡也先显示正面（看到内容才算「翻开」这张卡）
       this.setData({ detail: this.toView(card, true), cardBackShown: false });

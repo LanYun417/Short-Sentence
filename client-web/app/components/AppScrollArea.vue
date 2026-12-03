@@ -4,7 +4,8 @@
  *
  * 与 AppScrollbar / useOverlayScrollbar 共用同一套悬浮滚动条效果（客户端统一口径）：
  * 隐藏原生滚动条、自绘绝对定位细条、移入或滚动时淡入、可点击拖拽轨道。
- * 本组件额外负责：内容区撑满高度、路由切换自动回顶、对外暴露 scrollToTop。
+ * 本组件额外负责：内容区撑满高度、普通跳转回顶 / 浏览器后退恢复位置、
+ * 对外暴露 scrollToTop。
  */
 import { useOverlayScrollbar } from '~/composables/useOverlayScrollbar';
 
@@ -15,13 +16,106 @@ const route = useRoute();
 const { scrollable, visible, thumbStyle, onScroll, onEnter, onLeave, onTrackPointerDown, scrollToStart } =
   useOverlayScrollbar(viewportRef, trackRef, { axis: 'y' });
 
-// 路由切换回到顶部（与后台管理一致）
+/** 上一次滚动的实际位置（route watcher 里来不及再读 DOM，先记在内存里）。 */
+let lastScrollTop = 0;
+/** 本次路由变化是否来自浏览器前进/后退（popstate）。 */
+let popNavigation = false;
+/** 恢复滚动时的重试帧：数据异步到位后内容变高，才能滚到目标位置。 */
+let restoreFrame = 0;
+
+const SCROLL_KEY_PREFIX = 'ss:scroll:';
+
+function scrollKey(path: string): string {
+  return `${SCROLL_KEY_PREFIX}${path}`;
+}
+
+function readScroll(path: string): number {
+  try {
+    return Number(sessionStorage.getItem(scrollKey(path)) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveScroll(path: string): void {
+  if (!path) {
+    return;
+  }
+  try {
+    // 0 也要写：覆盖此前同一路径留下的旧位置，否则再次返回会被恢复到过期位置
+    sessionStorage.setItem(scrollKey(path), String(lastScrollTop));
+  } catch {
+    // 隐私模式 / 存储已满：静默放弃，不影响正常浏览
+  }
+}
+
+/**
+ * 恢复到目标位置：刚切回页面时列表/SSR 区块可能还没撑开高度，
+ * 一次 scrollTop 赋值会被浏览器夹到 0，因此连续几帧重试。
+ */
+function restoreScroll(path: string): void {
+  cancelAnimationFrame(restoreFrame);
+  const target = readScroll(path);
+  if (!target) {
+    if (viewportRef.value) viewportRef.value.scrollTop = 0;
+    return;
+  }
+  let tries = 0;
+  const tick = (): void => {
+    const viewport = viewportRef.value;
+    if (!viewport) {
+      return;
+    }
+    viewport.scrollTop = target;
+    tries += 1;
+    // 已到位，或内容确实不够高（再等也没用）就停
+    if (Math.abs(viewport.scrollTop - target) <= 2 || tries >= 20) {
+      return;
+    }
+    restoreFrame = requestAnimationFrame(tick);
+  };
+  restoreFrame = requestAnimationFrame(tick);
+}
+
+/** 浏览器前进/后退：标记本次为 pop，路由切换后恢复位置，而不是回顶。 */
+function onPopState(): void {
+  popNavigation = true;
+}
+
+onMounted(() => {
+  if (typeof history !== 'undefined') {
+    history.scrollRestoration = 'manual';
+  }
+  window.addEventListener('popstate', onPopState);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('popstate', onPopState);
+  cancelAnimationFrame(restoreFrame);
+});
+
+// 路由切换：普通跳转回顶；浏览器前进/后退恢复上次位置
 watch(
   () => route.fullPath,
-  () => {
+  (toPath, fromPath) => {
+    if (fromPath) {
+      saveScroll(fromPath);
+    }
+    if (popNavigation) {
+      popNavigation = false;
+      lastScrollTop = readScroll(toPath);
+      restoreScroll(toPath);
+      return;
+    }
+    lastScrollTop = 0;
     if (viewportRef.value) viewportRef.value.scrollTop = 0;
   },
 );
+
+function onViewportScroll(): void {
+  lastScrollTop = viewportRef.value?.scrollTop ?? 0;
+  onScroll();
+}
 
 defineExpose({
   /** 平滑回到顶部。 */
@@ -37,7 +131,7 @@ defineExpose({
     <div
       ref="viewportRef"
       class="ss-viewport h-full w-full overflow-y-auto overscroll-contain"
-      @scroll.passive="onScroll"
+      @scroll.passive="onViewportScroll"
     >
       <slot />
     </div>

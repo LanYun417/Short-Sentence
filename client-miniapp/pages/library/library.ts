@@ -11,6 +11,7 @@ import { fetchReviewPlan } from '../../services/learn';
 import type { ReviewPlan, SentenceLibraryItem } from '../../services/types';
 import { isLoggedIn, sessionReady } from '../../utils/auth';
 import { showError } from '../../utils/feedback';
+import { isFresh, markFresh } from '../../utils/freshness';
 import { goLogin, goPractice } from '../../utils/nav';
 
 const PAGE_SIZE = 20;
@@ -45,8 +46,11 @@ interface LibraryData {
   planCategories: string;
 }
 
+/** onShow 静默刷新的节流窗口。 */
+const REFRESH_TTL = 30_000;
+
 interface LibraryCustom {
-  refresh(): Promise<void>;
+  refresh(silent?: boolean): Promise<void>;
   loadMore(): Promise<void>;
   fetchPage(page: number): Promise<{ list: SentenceLibraryItem[]; total: number }>;
   toItem(item: SentenceLibraryItem): ItemView;
@@ -79,11 +83,15 @@ Page<LibraryData, LibraryCustom>({
       goLogin();
       return;
     }
-    await this.refresh();
+    // 已有数据时静默刷新，避免从详情/刷题返回时闪加载、丢滚动位置
+    if (!this.data.loading && isFresh('library', REFRESH_TTL)) {
+      return;
+    }
+    await this.refresh(!this.data.loading);
   },
 
   onPullDownRefresh() {
-    void this.refresh().finally(() => {
+    void this.refresh(false).finally(() => {
       wx.stopPullDownRefresh();
     });
   },
@@ -92,14 +100,17 @@ Page<LibraryData, LibraryCustom>({
     void this.loadMore();
   },
 
-  /** 按当前 tab 拉第一页。 */
-  async refresh() {
-    this.setData({ loading: true });
+  /** 按当前 tab 拉第一页（silent 时不显示骨架、不弹错误 toast）。 */
+  async refresh(silent = false) {
+    if (!silent) {
+      this.setData({ loading: true });
+    }
     try {
       const [result, plan] = await Promise.all([
         this.fetchPage(1),
         this.data.tab === 'review' ? fetchReviewPlan() : Promise.resolve(null),
       ]);
+      markFresh('library');
       this.setData({
         items: result.list.map((item) => this.toItem(item)),
         total: result.total,
@@ -114,7 +125,9 @@ Page<LibraryData, LibraryCustom>({
       });
     } catch (error) {
       this.setData({ loading: false });
-      showError(error);
+      if (!silent) {
+        showError(error);
+      }
     }
   },
 

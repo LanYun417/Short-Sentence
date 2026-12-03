@@ -461,8 +461,12 @@ async function onSubmitReport(): Promise<void> {
             v-if="!listen && question.imageUrl && !imgError"
             :src="imageSrc"
             :alt="question.translationZh"
+            width="1280"
+            height="720"
             class="anim-fade h-full w-full object-cover transition-transform duration-700 hover:scale-105"
-            loading="lazy"
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
             @error="imgError = true"
           />
           <div v-else class="flex h-full items-center justify-center text-sm text-slate-400">配图缺失</div>

@@ -21,11 +21,16 @@ usePageSeo({
 });
 
 /** 首屏走 SSR 预取（未登录 / 令牌过期时为 null，由下方客户端兜底）。 */
-const { data, refresh } = await useSsrApi<PageResult<ClientNoticeItem>>('ss:notices', '/client/notices', {
-  page: 1,
-  pageSize: 50,
-});
-const { data: unreadSsr } = await useSsrApi<{ count: number }>('ss:notices-unread', '/client/notices/unread-count');
+const [noticesData, unreadData] = await Promise.all([
+  useSsrApi<PageResult<ClientNoticeItem>>('ss:notices', '/client/notices', {
+    page: 1,
+    pageSize: 50,
+  }),
+  useSsrApi<{ count: number }>('ss:notices-unread', '/client/notices/unread-count'),
+]);
+const data = noticesData.data;
+const unreadSsr = unreadData.data;
+const { refresh } = noticesData;
 
 const items = ref<ClientNoticeItem[]>(data.value?.list ?? []);
 /** 未读数用服务端口径（不按当前页推算，公告超过一页时也准） */

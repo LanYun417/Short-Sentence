@@ -115,17 +115,21 @@ function fillForm(): void {
  * SSR 预取资料与今日数据：首屏 HTML 直接带头像/昵称/统计。
  * ss:me 与外壳共享同一 key（一次请求两处用）；令牌过期时返回 null，挂载后走客户端流程兜底。
  */
-const { data: ssrUser } = await useSsrApi<ClientUserProfile>('ss:me', '/client/auth/me');
-const { data: ssrToday } = await useSsrApi<TodayCheckin>('ss:today', '/client/checkin/today');
-const { data: ssrSentenceCards } = await useSsrApi<SentenceCard[]>('ss:sentenceCards', '/client/sentence-card/mine');
-// 今日 AI 剩余次数（个人中心直接展示；SSR 预取让首屏就带真实数字，不闪 0）
-const { data: ssrAiQuota } = await useSsrApi<AiQuotaUsage>('ss:ai-quota', '/client/ai/quota');
+const [ssrUserData, ssrTodayData, ssrSentenceCardsData, ssrAiQuotaData, ssrNoticeUnreadData] = await Promise.all([
+  useSsrApi<ClientUserProfile>('ss:me', '/client/auth/me'),
+  useSsrApi<TodayCheckin>('ss:today', '/client/checkin/today'),
+  useSsrApi<SentenceCard[]>('ss:sentenceCards', '/client/sentence-card/mine'),
+  // 今日 AI 剩余次数（个人中心直接展示；SSR 预取让首屏就带真实数字，不闪 0）
+  useSsrApi<AiQuotaUsage>('ss:ai-quota', '/client/ai/quota'),
+  // 消息中心未读数（红点）：服务端口径，SSR 预取让首屏就带红点，不用等水合
+  useSsrApi<{ count: number }>('ss:notices-unread', '/client/notices/unread-count'),
+]);
+const ssrUser = ssrUserData.data;
+const ssrToday = ssrTodayData.data;
+const ssrSentenceCards = ssrSentenceCardsData.data;
+const ssrAiQuota = ssrAiQuotaData.data;
+const ssrNoticeUnread = ssrNoticeUnreadData.data;
 const aiQuota = ref<AiQuotaUsage | null>(ssrAiQuota.value ?? null);
-// 消息中心未读数（红点）：服务端口径，SSR 预取让首屏就带红点，不用等水合
-const { data: ssrNoticeUnread } = await useSsrApi<{ count: number }>(
-  'ss:notices-unread',
-  '/client/notices/unread-count',
-);
 const noticeUnread = ref(ssrNoticeUnread.value?.count ?? 0);
 
 /** 我的句签（SSR 预取首屏；客户端进入时异步到位后再更新）。 */

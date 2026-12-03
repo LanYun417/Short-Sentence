@@ -9,6 +9,7 @@ import type { NextQuestionParams, ReportReason } from '../../services/question';
 import type { AnswerResult, NextQuestion } from '../../services/types';
 import { isLoggedIn, sessionReady } from '../../utils/auth';
 import { haptic, showError, toast, toastSuccess } from '../../utils/feedback';
+import { invalidateFresh } from '../../utils/freshness';
 import { absoluteUrl } from '../../utils/format';
 import { goLogin } from '../../utils/nav';
 import { getAnswerMode, getDifficulty, setAnswerMode, type AnswerMode } from '../../utils/storage';
@@ -296,6 +297,8 @@ Page<PracticeData, PracticeCustom>({
         percent: goal > 0 ? Math.max(0, Math.min(100, Math.round((result.todayDone / goal) * 100))) : 0,
       });
       haptic(result.isCorrect ? 'light' : 'medium');
+      // 答题会改变今日进度 / XP / 成就 / 复习池：让 Tab 页下次 onShow 重新拉取
+      invalidateFresh();
       if (result.isCorrect) {
         toastSuccess('答对了');
       }
@@ -336,6 +339,7 @@ Page<PracticeData, PracticeCustom>({
     try {
       const res = await toggleFavorite(question.sentenceId);
       this.setData({ favorited: res.favorited });
+      invalidateFresh('library');
       toast(res.favorited ? '已收藏' : '已取消收藏');
     } catch (error) {
       showError(error);

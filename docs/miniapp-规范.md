@@ -88,6 +88,10 @@ client-miniapp/
 
 - tabBar 四页：练习 `index` / 成长 `growth` / 排行 `leaderboard` / 我的 `profile`；
   刷题 `practice` 与登录 `login` 为非 tab 页。
+- **Tab / 列表页 onShow 不要无条件全量刷新**：用 `utils/freshness.ts` 的
+  `isFresh(scope, ttl)` + `markFresh(scope)` 做用户级节流，刷新时传 `silent` 保留旧数据、不弹错；
+  答题、收藏、领卡等会改变统计的动作后调 `invalidateFresh()` 主动失效。
+  这样从详情/刷题返回不会闪加载、丢滚动位置，也不会重复打接口。
 - **tabBar 是自定义浮动组件**（`custom-tab-bar/`，`app.json` 里 `tabBar.custom = true`）：
   原生 tabBar 无法做悬浮、圆角与选中动效。四个 Tab 页必须在 `onShow` 调
   `selectTabBar(this, index)`（`utils/tabbar.ts`）回写选中态，否则从二级页返回会高亮错位。

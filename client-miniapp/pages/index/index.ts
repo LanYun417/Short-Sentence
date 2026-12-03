@@ -6,6 +6,7 @@ import { fetchTodayCheckin } from '../../services/checkin';
 import type { ClientUserProfile, TodayCheckin } from '../../services/types';
 import { fetchProfile, isLoggedIn, sessionReady } from '../../utils/auth';
 import { showError } from '../../utils/feedback';
+import { isFresh, markFresh } from '../../utils/freshness';
 import { absoluteUrl, initialOf } from '../../utils/format';
 import { goLogin, goPractice, goStages, switchTab } from '../../utils/nav';
 import { syncNoticeBadge } from '../../utils/notice-badge';
@@ -21,6 +22,9 @@ const DIFFICULTIES = [
 
 /** 零值进度（避免 WXML 里访问 null 的属性）。 */
 const EMPTY_CHECKIN: TodayCheckin = { date: '', doneCount: 0, goalCount: 0, streak: 0, completed: false };
+
+/** Tab 间快速切换时不重复打接口；15 秒内复用当前进度。 */
+const REFRESH_TTL = 15_000;
 
 /** 按当前时段给问候语。 */
 function greetingText(): string {
@@ -57,7 +61,7 @@ interface IndexData {
 
 interface IndexCustom {
   applyUser(user: ClientUserProfile | null): void;
-  refresh(): Promise<void>;
+  refresh(silent?: boolean): Promise<void>;
   onPickDifficulty(event: WechatMiniprogram.TouchEvent): void;
   onStart(): void;
   onReview(): void;
@@ -96,11 +100,14 @@ Page<IndexData, IndexCustom>({
     }
     this.applyUser(getCachedUser());
     this.setData({ difficulty: getDifficulty() });
-    void this.refresh();
+    if (!this.data.loading && isFresh('index', REFRESH_TTL)) {
+      return;
+    }
+    void this.refresh(!this.data.loading);
   },
 
   onPullDownRefresh() {
-    void this.refresh().finally(() => {
+    void this.refresh(false).finally(() => {
       wx.stopPullDownRefresh();
     });
   },
@@ -114,8 +121,8 @@ Page<IndexData, IndexCustom>({
     });
   },
 
-  /** 拉取今日进度、最新资料、句签状态与未读红点。 */
-  async refresh() {
+  /** 拉取今日进度、最新资料、句签状态与未读红点（silent 时不弹错误 toast）。 */
+  async refresh(silent = false) {
     try {
       const [checkin, user, card] = await Promise.all([
         fetchTodayCheckin(),
@@ -139,9 +146,12 @@ Page<IndexData, IndexCustom>({
       if (user) {
         this.applyUser(user);
       }
+      markFresh('index');
     } catch (error) {
       this.setData({ loading: false });
-      showError(error);
+      if (!silent) {
+        showError(error);
+      }
     }
   },
 

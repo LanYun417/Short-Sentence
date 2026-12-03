@@ -54,8 +54,12 @@ const TOP_TABS = [
  * 两组题库都走 SSR 数据通道：首屏 HTML 直接带卡片，不等水合后才出现。
  * useSsrApi 返回 null 表示「SSR 拿不到」（未登录 / Cookie 令牌过期），交客户端兜底。
  */
-const { data: ssrCategories } = await useSsrApi<CategoryBank[]>('ss:category-banks', '/client/categories');
-const { data: ssrFestivals } = await useSsrApi<FestivalBank[]>('ss:festivals', '/client/questions/festivals');
+const [categoriesData, festivalsData] = await Promise.all([
+  useSsrApi<CategoryBank[]>('ss:category-banks', '/client/categories'),
+  useSsrApi<FestivalBank[]>('ss:festivals', '/client/questions/festivals'),
+]);
+const ssrCategories = categoriesData.data;
+const ssrFestivals = festivalsData.data;
 
 /** 场景题库（按 sort 升序，附可刷题数）。 */
 const categories = ref<CategoryBank[]>(ssrCategories.value ?? []);

@@ -8,6 +8,7 @@ import { fetchLeaderboard } from '../../services/leaderboard';
 import type { LeaderboardType } from '../../services/types';
 import { isLoggedIn, sessionReady } from '../../utils/auth';
 import { showError } from '../../utils/feedback';
+import { isFresh, markFresh } from '../../utils/freshness';
 import { absoluteUrl, initialOf, withThousands } from '../../utils/format';
 import { goLogin } from '../../utils/nav';
 import { getCachedUser } from '../../utils/storage';
@@ -50,11 +51,14 @@ interface LeaderboardData {
 }
 
 interface LeaderboardCustom {
-  refresh(): Promise<void>;
+  refresh(silent?: boolean): Promise<void>;
   typeOf(): LeaderboardType;
   onPickPeriod(event: WechatMiniprogram.TouchEvent): void;
   onPickMetric(event: WechatMiniprogram.TouchEvent): void;
 }
+
+/** 上一次成功拉榜时间：快速来回切 Tab 时不再重复请求。 */
+const REFRESH_TTL = 30_000;
 
 Page<LeaderboardData, LeaderboardCustom>({
   data: {
@@ -78,11 +82,14 @@ Page<LeaderboardData, LeaderboardCustom>({
       goLogin();
       return;
     }
-    void this.refresh();
+    if (!this.data.loading && isFresh('leaderboard', REFRESH_TTL)) {
+      return;
+    }
+    void this.refresh(!this.data.loading);
   },
 
   onPullDownRefresh() {
-    void this.refresh().finally(() => {
+    void this.refresh(false).finally(() => {
       wx.stopPullDownRefresh();
     });
   },
@@ -96,9 +103,11 @@ Page<LeaderboardData, LeaderboardCustom>({
     return `${period}_${this.data.metric}` as LeaderboardType;
   },
 
-  /** 拉取榜单。 */
-  async refresh() {
-    this.setData({ loading: true });
+  /** 拉取榜单（silent 时不显示骨架、失败保留旧榜）。 */
+  async refresh(silent = false) {
+    if (!silent) {
+      this.setData({ loading: true });
+    }
     try {
       const type = this.typeOf();
       const result = await fetchLeaderboard(type);
@@ -127,9 +136,12 @@ Page<LeaderboardData, LeaderboardCustom>({
         loading: false,
         empty: rows.length === 0,
       });
+      markFresh('leaderboard');
     } catch (error) {
-      this.setData({ loading: false, empty: true });
-      showError(error);
+      this.setData(silent ? { loading: false } : { loading: false, empty: true });
+      if (!silent) {
+        showError(error);
+      }
     }
   },
 

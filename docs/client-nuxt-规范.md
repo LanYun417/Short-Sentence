@@ -61,6 +61,11 @@ client-web/
 ```
 
 - API 层统一经 `composables/useApi.ts` 的 `$fetch` 封装（baseURL、Bearer 注入、401 跳登录）；
+- **同一页多个 `useSsrApi` 必须并行**：不要连续 `await`，用
+  `const [a, b] = await Promise.all([useSsrApi(...), useSsrApi(...)])`，否则 SSR 会串行打接口，
+  首屏 TTFB 叠加。
+- `AppScrollArea` 普通跳转回顶；浏览器前进/后退按 `sessionStorage` 缓存恢复滚动位置，
+  新增页面不需要自己处理回退滚动。
 - 自动导入可用（Nuxt 惯例），但**跨目录共享业务逻辑必须显式导出**，不依赖魔法字符串。
 
 ## 3. 刷题卡交互（核心体验， writing 时遵守）
