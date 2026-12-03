@@ -14,6 +14,7 @@ import { goLogin } from '../../utils/nav';
 import { syncNoticeBadge } from '../../utils/notice-badge';
 import { menuIcon } from '../../utils/menu-icons';
 import { getCachedUser } from '../../utils/storage';
+import { selectTabBar } from '../../utils/tabbar';
 
 /** 微信登录自动建的占位邮箱后缀（不展示给用户）。 */
 const WECHAT_PLACEHOLDER_SUFFIX = '@wx.local';
@@ -131,6 +132,7 @@ Page<ProfileData, ProfileCustom>({
   },
 
   async onShow() {
+    selectTabBar(this, 3);
     await sessionReady();
     if (!isLoggedIn()) {
       goLogin();

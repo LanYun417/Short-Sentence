@@ -1,55 +1,64 @@
-<view class="page">
-  <!-- 等级卡 -->
-  <view class="hero anim-up">
-    <view class="hero-blob"></view>
-    <view class="hero-blob hero-blob-2"></view>
-
-    <view class="hero-head">
-      <view class="hero-level">
-        <text class="hero-level-tag">当前等级</text>
-        <text class="hero-level-name">{{levelName}}</text>
-      </view>
-      <view class="hero-xp">
-        <text class="hero-xp-num mono">{{xpText}}</text>
-        <text class="hero-xp-unit">XP</text>
-      </view>
+<view class="page growth">
+  <view class="growth-head anim-up">
+    <view>
+      <text class="eyebrow">YOUR GROWTH</text>
+      <text class="title">成长</text>
     </view>
-
-    <view class="hero-bar">
-      <view class="hero-bar-fill" style="width: {{levelPercent}}%">
-        <view class="hero-bar-sheen"></view>
-      </view>
-    </view>
-
-    <view class="hero-foot">
-      <text class="hero-tip">{{levelTip}}</text>
-      <text class="hero-percent mono">{{levelPercent}}%</text>
+    <view class="growth-streak">
+      <text class="growth-streak-num mono">{{unlockedAchievements}}</text>
+      <text class="growth-streak-label">枚成就</text>
     </view>
   </view>
 
-  <!-- 三个统计 -->
-  <view class="card stats anim-up d1">
-    <view class="stat">
+  <!-- 等级卡 -->
+  <view class="level-card anim-pop d1">
+    <view class="aurora level-aurora-a"></view>
+    <view class="aurora level-aurora-b"></view>
+
+    <view class="level-top">
+      <view class="level-badge">
+        <text class="level-tag">CURRENT LEVEL</text>
+        <text class="level-name">{{levelName}}</text>
+      </view>
+      <view class="level-xp">
+        <text class="level-xp-num mono">{{xpText}}</text>
+        <text class="level-xp-unit">XP</text>
+      </view>
+    </view>
+
+    <view class="level-bar">
+      <view class="level-bar-fill" style="width: {{levelPercent}}%">
+        <view class="level-bar-sheen"></view>
+      </view>
+    </view>
+
+    <view class="level-foot">
+      <text class="level-tip">{{levelTip}}</text>
+      <text class="level-percent mono">{{levelPercent}}%</text>
+    </view>
+  </view>
+
+  <!-- 统计 -->
+  <view class="stat-grid anim-up d2">
+    <view class="stat-tile stat-mint">
       <text class="stat-num mono">{{unlockedAchievements}}</text>
       <text class="stat-label">已解锁成就</text>
     </view>
-    <view class="stat-divider"></view>
-    <view class="stat">
+    <view class="stat-tile stat-violet">
       <text class="stat-num mono">{{unlockedScenes}}</text>
       <text class="stat-label">已探索场景</text>
     </view>
-    <view class="stat-divider"></view>
-    <view class="stat">
+    <view class="stat-tile stat-coral">
       <text class="stat-num mono">{{totalAchievements}}</text>
       <text class="stat-label">成就总数</text>
     </view>
   </view>
 
-  <!-- 记忆巩固：已复习 / 已毕业 / 到期分布 / 遗忘曲线（与 Web、App 同契约） -->
-  <view wx:if="{{memory}}" class="card memory anim-up d1">
-    <view class="row-between">
-      <text class="subtitle">记忆巩固</text>
-      <text class="muted">你的遗忘曲线</text>
+  <!-- 记忆巩固 -->
+  <view wx:if="{{memory}}" class="card memory anim-up d3">
+    <view class="section-head">
+      <text class="section-title">记忆巩固</text>
+      <text class="section-note">你的遗忘曲线</text>
     </view>
 
     <view class="mem-stats">
@@ -67,7 +76,7 @@
       </view>
       <view class="mem-stat">
         <text class="mem-num mono mem-num-indigo">{{memory.dueIn7}}</text>
-        <text class="mem-label">7天待复习</text>
+        <text class="mem-label">7 天待复习</text>
       </view>
     </view>
 
@@ -102,10 +111,10 @@
   </view>
 
   <!-- 成就 -->
-  <view class="section anim-up d2">
-    <view class="row-between">
-      <text class="subtitle">成就</text>
-      <text class="muted">{{unlockedAchievements}} / {{totalAchievements}}</text>
+  <view class="section anim-up d4">
+    <view class="section-head">
+      <text class="section-title">成就</text>
+      <text class="section-note">{{unlockedAchievements}} / {{totalAchievements}}</text>
     </view>
 
     <view class="ach-progress">
@@ -113,41 +122,39 @@
     </view>
 
     <view wx:if="{{loading}}" class="ach-skeleton">
-      <view wx:for="{{[1, 2, 3]}}" wx:key="*this" class="skeleton ach-skeleton-row"></view>
+      <view wx:for="{{[1, 2, 3, 4]}}" wx:key="*this" class="skeleton ach-skeleton-item"></view>
     </view>
 
     <view wx:elif="{{achievements.length === 0}}" class="placeholder">
       <text class="muted">还没有成就，去刷几题吧</text>
     </view>
 
-    <view wx:else class="ach-list">
+    <view wx:else class="ach-grid">
       <view
         wx:for="{{achievements}}"
         wx:key="code"
-        class="ach anim-up {{item.unlocked ? '' : 'ach-locked'}}"
-        style="animation-delay: {{index < 8 ? index * 45 : 0}}ms"
+        class="ach anim-pop {{item.unlocked ? 'ach-on' : 'ach-locked'}}"
+        style="animation-delay: {{index < 10 ? index * 45 : 0}}ms"
       >
-        <image wx:if="{{item.artSrc}}" class="ach-art" src="{{item.artSrc}}" mode="aspectFit" />
-        <view wx:else class="ach-icon {{item.unlocked ? 'ach-icon-on' : ''}}">{{item.initial}}</view>
-        <view class="ach-body">
-          <view class="ach-title-row">
-            <text class="ach-name">{{item.name}}</text>
-            <text class="ach-xp">+{{item.rewardXp}} XP</text>
-          </view>
-          <text class="ach-desc">{{item.description}}</text>
+        <view class="ach-art-wrap">
+          <image wx:if="{{item.artSrc}}" class="ach-art" src="{{item.artSrc}}" mode="aspectFit" />
+          <view wx:else class="ach-icon {{item.unlocked ? 'ach-icon-on' : ''}}">{{item.initial}}</view>
+          <view wx:if="{{item.unlocked}}" class="ach-check">✓</view>
         </view>
-        <view wx:if="{{item.unlocked}}" class="ach-check">✓</view>
+        <text class="ach-name">{{item.name}}</text>
+        <text class="ach-desc ellipsis">{{item.description}}</text>
+        <text class="ach-xp">+{{item.rewardXp}} XP</text>
       </view>
     </view>
   </view>
 
   <!-- 场景 -->
-  <view wx:if="{{scenes.length > 0}}" class="section anim-up d3">
-    <view class="row-between">
-      <text class="subtitle">场景</text>
-      <text class="muted">{{unlockedScenes}} / {{totalScenes}}</text>
+  <view wx:if="{{scenes.length > 0}}" class="section anim-up d5">
+    <view class="section-head">
+      <text class="section-title">场景探索</text>
+      <text class="section-note">{{unlockedScenes}} / {{totalScenes}}</text>
     </view>
-    <view class="scene-list mt-16">
+    <view class="scene-list">
       <view wx:for="{{scenes}}" wx:key="id" class="scene {{item.unlocked ? 'scene-on' : ''}}">
         <text class="scene-name {{item.unlocked ? '' : 'scene-locked'}}">{{item.name}}</text>
         <text class="scene-count mono">{{item.practicedCount}}</text>

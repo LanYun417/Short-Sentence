@@ -1,11 +1,14 @@
 <view class="login">
-  <view class="brand">
-    <view class="logo">S</view>
+  <view class="aurora login-orb-a"></view>
+  <view class="aurora login-orb-b"></view>
+
+  <view class="brand anim-pop">
+    <view class="logo">句</view>
     <text class="brand-name">每日一句</text>
     <text class="brand-slogan">看中文 · 写英文 · 一天一句</text>
   </view>
 
-  <view class="panel">
+  <view class="panel anim-up d2">
     <block wx:if="{{mode === 'wechat'}}">
       <view class="agree-row" bindtap="onToggleAgreed">
         <checkbox checked="{{agreed}}" color="#0ea5e9" />
@@ -63,7 +66,13 @@
     </block>
   </view>
 
-  <view class="tip">
+  <view class="perks anim-fade d3">
+    <view class="perk">场景配图</view>
+    <view class="perk">间隔复习</view>
+    <view class="perk">成就打卡</view>
+  </view>
+
+  <view class="tip anim-fade d4">
     <text>登录即表示同意</text>
     <text class="link" bindtap="onOpenTerms">《用户协议》</text>
     <text>与</text>

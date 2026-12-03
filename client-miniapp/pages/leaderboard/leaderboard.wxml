@@ -1,6 +1,17 @@
-<view class="page">
+<view class="page leaderboard">
+  <view class="rank-head anim-up">
+    <view>
+      <text class="eyebrow">LEADERBOARD</text>
+      <text class="title">排行榜</text>
+    </view>
+    <view class="rank-unit">
+      <text class="rank-unit-num">{{unit}}</text>
+      <text class="rank-unit-label">计分单位</text>
+    </view>
+  </view>
+
   <!-- 周期 -->
-  <view class="seg anim-fade">
+  <view class="seg anim-up d1">
     <view
       wx:for="{{periods}}"
       wx:key="key"
@@ -12,7 +23,7 @@
   </view>
 
   <!-- 指标（打卡榜没有指标维度） -->
-  <view wx:if="{{!isCheckin}}" class="metrics anim-fade d1">
+  <view wx:if="{{!isCheckin}}" class="metrics anim-up d2">
     <view
       class="metric {{metric === 'answered' ? 'metric-active' : ''}}"
       hover-class="press-hover"
@@ -28,12 +39,13 @@
   </view>
 
   <!-- 我的名次 -->
-  <view class="me anim-up d1 {{meRank > 0 ? 'me-on' : ''}}">
-    <view class="me-badge">🏆</view>
+  <view class="me anim-pop d2 {{meRank > 0 ? 'me-on' : ''}}">
+    <view class="me-badge">{{meRank > 0 ? '🏆' : '·'}}</view>
     <view class="me-left">
       <text class="me-label">我的名次</text>
       <text class="me-value">{{meText}}</text>
     </view>
+    <text class="me-hint">{{isCheckin ? '累计打卡' : '每分钟更新'}}</text>
   </view>
 
   <!-- 加载 -->
@@ -53,11 +65,12 @@
     <!-- 前三名领奖台 -->
     <view wx:if="{{podium.length > 0}}" class="podium">
       <view wx:for="{{podium}}" wx:key="userId" class="podium-item podium-{{item.rank}} anim-up d{{item.rank}}">
+        <view class="podium-halo halo-{{item.rank}}"></view>
         <view class="podium-avatar {{item.isMe ? 'podium-me' : ''}}">
           <image wx:if="{{item.avatarUrl}}" class="avatar-image" src="{{item.avatarUrl}}" mode="aspectFill" />
           <text wx:else>{{item.initial}}</text>
+          <view class="podium-medal medal-{{item.rank}}">{{item.rank}}</view>
         </view>
-        <view class="podium-medal medal-{{item.rank}}">{{item.rank}}</view>
         <text class="podium-name ellipsis">{{item.nickname}}</text>
         <text class="podium-count mono">{{item.countText}}</text>
         <view class="podium-base base-{{item.rank}}"></view>

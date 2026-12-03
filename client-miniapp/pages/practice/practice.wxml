@@ -95,7 +95,7 @@
 
       <!-- 背面：判分结果（未翻转时不渲染，否则它会参与 grid 撑高正面卡片） -->
       <view wx:if="{{flipped}}" class="face face-back">
-        <view class="result-head {{result.isCorrect ? 'ok' : 'bad'}}">
+        <view class="result-head anim-pop {{result.isCorrect ? 'ok' : 'bad'}}">
           <text class="result-title">{{result.isCorrect ? '答对了' : '差一点'}}</text>
           <text wx:if="{{xpText}}" class="result-xp">{{xpText}}</text>
         </view>

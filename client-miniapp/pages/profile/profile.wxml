@@ -1,94 +1,120 @@
-<view class="page">
+<view class="page profile">
   <!-- 用户卡 -->
-  <view class="card user-card anim-up">
-    <view class="user-blob"></view>
-    <view class="avatar-ring">
-      <view class="avatar avatar-lg">
-        <image wx:if="{{avatarUrl}}" class="avatar-image" src="{{avatarUrl}}" mode="aspectFill" />
-        <text wx:else>{{initial || 'S'}}</text>
+  <view class="profile-hero anim-pop">
+    <view class="aurora profile-aurora-a"></view>
+    <view class="aurora profile-aurora-b"></view>
+
+    <view class="profile-top">
+      <view class="avatar-ring profile-avatar-ring">
+        <view class="avatar avatar-xl">
+          <image wx:if="{{avatarUrl}}" class="avatar-image" src="{{avatarUrl}}" mode="aspectFill" />
+          <text wx:else>{{initial || 'S'}}</text>
+        </view>
+      </view>
+      <view class="profile-id">
+        <text class="profile-name">{{user.nickname || '学习者'}}</text>
+        <text class="profile-account">{{accountLabel}}</text>
+        <view class="profile-badge">每日一句 · 持续积累</view>
       </view>
     </view>
-    <view class="user-info">
-      <text class="user-name">{{user.nickname || '学习者'}}</text>
-      <text class="user-sub">{{accountLabel}}</text>
+
+    <view class="profile-stats">
+      <view class="pstat">
+        <text class="pstat-num mono">{{xpText}}</text>
+        <text class="pstat-label">经验 XP</text>
+      </view>
+      <view class="pstat-line"></view>
+      <view class="pstat">
+        <text class="pstat-num mono">{{streakText}}</text>
+        <text class="pstat-label">连续打卡</text>
+      </view>
+      <view class="pstat-line"></view>
+      <view class="pstat">
+        <text class="pstat-num mono">{{achievementText}}</text>
+        <text class="pstat-label">成就</text>
+      </view>
     </view>
   </view>
 
-  <!-- 成长摘要 -->
-  <view class="card stats anim-up d1">
-    <view class="stat">
-      <text class="stat-num mono">{{xpText}}</text>
-      <text class="stat-label">经验</text>
+  <!-- 学习工具 -->
+  <view class="menu-section anim-up d1">
+    <view class="section-head">
+      <text class="section-title">学习工具</text>
+      <text class="section-note">每天用得上</text>
     </view>
-    <view class="stat-divider"></view>
-    <view class="stat">
-      <text class="stat-num mono">{{streakText}}</text>
-      <text class="stat-label">连续打卡</text>
-    </view>
-    <view class="stat-divider"></view>
-    <view class="stat">
-      <text class="stat-num mono">{{achievementText}}</text>
-      <text class="stat-label">成就</text>
-    </view>
-  </view>
-
-  <!-- 功能入口 -->
-  <view class="menu-grid anim-up d2">
-    <view
-      wx:for="{{group1}}"
-      wx:key="key"
-      class="menu-item"
-      hover-class="menu-item-hover"
-      data-key="{{item.key}}"
-      bindtap="onMenu"
-    >
-      <view class="menu-icon" style="background-image: {{item.icon}};"></view>
-      <text class="menu-label">{{item.label}}</text>
+    <view class="menu-grid">
+      <view
+        wx:for="{{group1}}"
+        wx:key="key"
+        class="menu-item"
+        hover-class="menu-item-hover"
+        data-key="{{item.key}}"
+        bindtap="onMenu"
+      >
+        <view class="menu-icon" style="background-image: {{item.icon}};"></view>
+        <text class="menu-label">{{item.label}}</text>
+      </view>
     </view>
   </view>
 
-  <view class="menu-grid anim-up d3">
-    <view
-      wx:for="{{group2}}"
-      wx:key="key"
-      class="menu-item"
-      hover-class="menu-item-hover"
-      data-key="{{item.key}}"
-      bindtap="onMenu"
-    >
-      <view class="menu-icon" style="background-image: {{item.icon}};"></view>
-      <text class="menu-label">{{item.label}}</text>
+  <!-- 记录与社区 -->
+  <view class="menu-section anim-up d2">
+    <view class="section-head">
+      <text class="section-title">记录与社区</text>
+      <text class="section-note">回看你的积累</text>
+    </view>
+    <view class="menu-grid">
+      <view
+        wx:for="{{group2}}"
+        wx:key="key"
+        class="menu-item"
+        hover-class="menu-item-hover"
+        data-key="{{item.key}}"
+        bindtap="onMenu"
+      >
+        <view class="menu-icon" style="background-image: {{item.icon}};"></view>
+        <text class="menu-label">{{item.label}}</text>
+      </view>
     </view>
   </view>
 
-  <view class="menu-grid anim-up d4">
-    <view
-      wx:for="{{group3}}"
-      wx:key="key"
-      class="menu-item"
-      hover-class="menu-item-hover"
-      data-key="{{item.key}}"
-      bindtap="onMenu"
-    >
-      <view class="menu-icon" style="background-image: {{item.icon}};"></view>
-      <text class="menu-label">{{item.label}}</text>
-      <text wx:if="{{item.key === 'notices' && noticeUnread > 0}}" class="menu-dot">{{noticeUnread}}</text>
+  <!-- 更多 -->
+  <view class="menu-section anim-up d3">
+    <view class="section-head">
+      <text class="section-title">更多</text>
+      <text class="section-note">设置与支持</text>
+    </view>
+    <view class="menu-grid">
+      <view
+        wx:for="{{group3}}"
+        wx:key="key"
+        class="menu-item"
+        hover-class="menu-item-hover"
+        data-key="{{item.key}}"
+        bindtap="onMenu"
+      >
+        <view class="menu-icon" style="background-image: {{item.icon}};"></view>
+        <text class="menu-label">{{item.label}}</text>
+        <text wx:if="{{item.key === 'notices' && noticeUnread > 0}}" class="menu-dot">{{noticeUnread}}</text>
+      </view>
     </view>
   </view>
 
   <!-- 操作 -->
-  <view class="actions anim-up d5">
+  <view class="actions anim-up d4">
     <view class="action" hover-class="action-hover" bindtap="onExport">
+      <view class="action-icon action-icon-blue">⇩</view>
       <text class="action-label">导出我的数据</text>
       <text class="action-arrow">›</text>
     </view>
     <view class="action action-danger" hover-class="action-hover" bindtap="onDelete">
+      <view class="action-icon action-icon-rose">!</view>
       <text class="action-label">注销账号</text>
       <text class="action-arrow">›</text>
     </view>
   </view>
 
-  <view class="anim-up d6">
+  <view class="anim-up d5">
     <button class="btn btn-ghost btn-block logout" hover-class="press-hover" bindtap="onLogout">退出登录</button>
   </view>
 

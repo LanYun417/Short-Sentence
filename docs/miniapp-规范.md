@@ -88,6 +88,10 @@ client-miniapp/
 
 - tabBar 四页：练习 `index` / 成长 `growth` / 排行 `leaderboard` / 我的 `profile`；
   刷题 `practice` 与登录 `login` 为非 tab 页。
+- **tabBar 是自定义浮动组件**（`custom-tab-bar/`，`app.json` 里 `tabBar.custom = true`）：
+  原生 tabBar 无法做悬浮、圆角与选中动效。四个 Tab 页必须在 `onShow` 调
+  `selectTabBar(this, index)`（`utils/tabbar.ts`）回写选中态，否则从二级页返回会高亮错位。
+  `.page` 已预留 `180rpx + safe-area` 底部空间，新增 tab 页不要再用固定高度遮挡内容。
 - **页面方法必须声明在 `Page<TData, TCustom>` 的 `TCustom` 里**，
   否则 `Page.Options` 的 excess property 检查会报错（类型即文档）。
 - WXML 里不要访问可能为 `null` 的对象的深层属性：用零值对象兜底
@@ -96,8 +100,9 @@ client-miniapp/
 - **图片一律「固定比例容器 + `mode="aspectFill"`」，不要用 `mode="widthFix"`**：
   实测 `widthFix` 在开发者工具模拟器里不绘制（元素有尺寸但不出图），
   且它依赖图片固有尺寸推算高度，图片慢加载时会把卡片顶得跳动。
-- 视觉令牌写在 `app.wxss` 的 `page {}` 里的 CSS 变量（`--brand` / `--ink` / `--line` …），
-  与 Web 端语义一致：**primary = sky，neutral = slate**。
+- 视觉令牌写在 `app.wxss` 的 `page {}` 里的 CSS 变量（`--brand` / `--ink` / `--line` /
+  `--violet` / `--coral` / `--mint` …）。设计方向是**柔光纸感**：雾蓝渐变底、大圆角白卡、
+  珊瑚/紫罗兰点缀；页面根节点可加 `.aurora` 光斑，但不要堆超过 2 个。
 
 ### 动效（app.wxss 里的 `ss-*` 令牌）
 
@@ -107,8 +112,10 @@ client-miniapp/
 | ------------- | ------------------------------------------- |
 | `anim-up`     | 入场：淡入 + 上移 28rpx（页面区块默认用它） |
 | `anim-fade`   | 只淡入（不需要位移的次要区块）              |
-| `anim-pop`    | 强调：带一点回弹的缩放（徽章、角标）        |
-| `d1` ~ `d6`   | 错峰延迟 60~360ms，**必须与 `anim-*` 同用** |
+| `anim-pop`    | 强调：带一点回弹的缩放（徽章、角标、主卡）  |
+| `anim-left`   | 从右侧滑入（横向列表、排行行）              |
+| `float-slow`  | 4~5 秒循环悬浮（装饰图标，不要给大卡片用）  |
+| `d1` ~ `d8`   | 错峰延迟 60~480ms，**必须与 `anim-*` 同用** |
 | `press-hover` | 按压反馈（`hover-class`），缩放 0.965       |
 
 **两条硬规则**（都踩过）：

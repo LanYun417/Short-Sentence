@@ -8,6 +8,7 @@ import { isLoggedIn, sessionReady } from '../../utils/auth';
 import { showError } from '../../utils/feedback';
 import { absoluteUrl } from '../../utils/format';
 import { goLogin, goPractice } from '../../utils/nav';
+import { selectTabBar } from '../../utils/tabbar';
 
 /** 成就视图模型（多带一个首字，用于无图标字体时的圆形徽章）。 */
 interface AchievementView extends GamifyAchievement {
@@ -74,6 +75,7 @@ Page<GrowthData, GrowthCustom>({
   },
 
   async onShow() {
+    selectTabBar(this, 1);
     await sessionReady();
     if (!isLoggedIn()) {
       goLogin();

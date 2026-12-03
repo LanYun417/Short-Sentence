@@ -1,0 +1,17 @@
+<view class="bar">
+  <view
+    wx:for="{{list}}"
+    wx:key="pagePath"
+    class="item {{selected === index ? 'item-on' : ''}}"
+    data-index="{{index}}"
+    bindtap="onTap"
+    hover-class="item-hover"
+    hover-stay-time="60"
+  >
+    <view class="icon-wrap">
+      <image class="icon" src="{{selected === index ? item.activeIcon : item.icon}}" mode="aspectFit" />
+    </view>
+    <text class="label">{{item.text}}</text>
+    <view wx:if="{{selected === index}}" class="dot"></view>
+  </view>
+</view>

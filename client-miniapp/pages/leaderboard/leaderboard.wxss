@@ -1,30 +1,70 @@
-/* 排行榜：周期 / 指标 / 我的名次 / 领奖台 / 列表 */
+.leaderboard {
+  position: relative;
+  overflow: hidden;
+}
 
-/* ---------------- 周期切换：滑动药丸 ---------------- */
+.rank-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin: 10rpx 4rpx 26rpx;
+}
+
+.rank-head > view {
+  display: flex;
+  flex-direction: column;
+}
+
+.rank-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 10rpx 18rpx;
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-sm);
+}
+
+.rank-unit-num {
+  font-size: 28rpx;
+  font-weight: 800;
+  color: var(--brand-deep);
+}
+
+.rank-unit-label {
+  font-size: 18rpx;
+  color: var(--ink-3);
+}
+
+/* ---------------- 周期切换 ---------------- */
 
 .seg {
   display: flex;
   gap: 6rpx;
-  padding: 6rpx;
-  background: #eef2f7;
+  padding: 8rpx;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
   border-radius: 999rpx;
+  box-shadow: var(--shadow-sm);
 }
 
 .seg-item {
   flex: 1;
   padding: 16rpx 0;
-  font-size: 24rpx;
+  font-size: 23rpx;
+  font-weight: 600;
   color: var(--ink-2);
   text-align: center;
   border-radius: 999rpx;
-  transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .seg-active {
-  font-weight: 700;
-  color: #0284c7;
-  background: #ffffff;
-  box-shadow: 0 6rpx 16rpx rgba(14, 165, 233, 0.16);
+  font-weight: 800;
+  color: #ffffff;
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  box-shadow: 0 10rpx 24rpx -12rpx rgba(37, 99, 235, 0.75);
 }
 
 /* ---------------- 指标 ---------------- */
@@ -32,289 +72,297 @@
 .metrics {
   display: flex;
   gap: 10rpx;
-  margin-top: 18rpx;
+  margin-top: 16rpx;
 }
 
 .metric {
-  padding: 8rpx 24rpx;
+  padding: 10rpx 24rpx;
   font-size: 22rpx;
+  font-weight: 600;
   color: var(--ink-2);
-  background: var(--surface);
-  border: 2rpx solid var(--line);
+  background: rgba(255, 255, 255, 0.76);
+  border: 1rpx solid var(--line);
   border-radius: 999rpx;
   transition: all 0.2s ease;
 }
 
 .metric-active {
-  font-weight: 600;
-  color: #0284c7;
+  color: var(--brand-deep);
   background: var(--brand-soft);
-  border-color: #bae6fd;
+  border-color: rgba(14, 165, 233, 0.4);
 }
 
 /* ---------------- 我的名次 ---------------- */
 
 .me {
   display: flex;
-  gap: 18rpx;
   align-items: center;
-  padding: 24rpx 28rpx;
-  margin-top: 24rpx;
-  background: linear-gradient(120deg, #f8fafc, #eef6fd);
-  border: 2rpx solid var(--line);
+  gap: 18rpx;
+  margin-top: 22rpx;
+  padding: 22rpx 26rpx;
   border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-sm);
 }
 
-/* 上榜后换成暖色，给自己一个视觉回报 */
 .me-on {
-  background: linear-gradient(120deg, #fff7ed, #ffedd5);
-  border-color: #fed7aa;
+  background: linear-gradient(120deg, #fffbeb, #ffedd5);
+  border-color: rgba(251, 191, 36, 0.35);
 }
 
 .me-badge {
+  width: 66rpx;
+  height: 66rpx;
   display: flex;
-  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 72rpx;
-  height: 72rpx;
-  font-size: 34rpx;
+  border-radius: 20rpx;
+  font-size: 30rpx;
   background: #ffffff;
-  border-radius: 22rpx;
-  box-shadow: 0 8rpx 20rpx rgba(180, 83, 9, 0.12);
+  box-shadow: 0 10rpx 22rpx -14rpx rgba(15, 23, 42, 0.5);
 }
 
 .me-left {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  min-width: 0;
 }
 
 .me-label {
-  font-size: 22rpx;
+  font-size: 20rpx;
   color: var(--ink-3);
 }
 
 .me-value {
-  margin-top: 4rpx;
-  overflow: hidden;
-  font-size: 32rpx;
+  margin-top: 2rpx;
+  font-size: 30rpx;
   font-weight: 800;
   color: var(--ink);
-  letter-spacing: -0.5rpx;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.me-hint {
+  font-size: 20rpx;
+  color: var(--ink-3);
 }
 
 /* ---------------- 领奖台 ---------------- */
 
 .podium {
   display: flex;
-  gap: 14rpx;
   align-items: flex-end;
-  padding: 32rpx 20rpx 0;
-  margin-top: 24rpx;
-  overflow: hidden;
-  background: linear-gradient(180deg, #ffffff, #f8fafc);
-  border-radius: 32rpx;
-  box-shadow: 0 12rpx 32rpx rgba(15, 23, 42, 0.06);
-}
-
-/* 冠军位置垫一层暖光，视线先落在第一 */
-.podium-1::before {
-  position: absolute;
-  top: -40rpx;
-  left: 50%;
-  width: 260rpx;
-  height: 260rpx;
-  content: '';
-  background: radial-gradient(circle, rgba(251, 191, 36, 0.22), rgba(251, 191, 36, 0));
-  transform: translateX(-50%);
+  justify-content: center;
+  gap: 8rpx;
+  margin-top: 34rpx;
+  padding: 18rpx 8rpx 0;
 }
 
 .podium-item {
   position: relative;
+  flex: 0 0 30%;
   display: flex;
-  flex: 1;
   flex-direction: column;
   align-items: center;
-  min-width: 0;
+  z-index: 1;
+}
+
+.podium-halo {
+  position: absolute;
+  top: 10rpx;
+  width: 150rpx;
+  height: 150rpx;
+  border-radius: 50%;
+  filter: blur(18rpx);
+  opacity: 0.55;
+}
+
+.halo-1 {
+  background: rgba(251, 191, 36, 0.55);
+}
+
+.halo-2 {
+  background: rgba(148, 163, 184, 0.45);
+}
+
+.halo-3 {
+  background: rgba(251, 146, 60, 0.4);
 }
 
 .podium-avatar {
+  position: relative;
+  width: 92rpx;
+  height: 92rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100rpx;
-  height: 100rpx;
-  overflow: hidden;
-  font-size: 36rpx;
-  font-weight: 700;
-  color: #0369a1;
-  background: linear-gradient(135deg, #bae6fd, #7dd3fc);
   border-radius: 50%;
-  box-shadow:
-    0 0 0 6rpx #ffffff,
-    0 12rpx 26rpx rgba(15, 23, 42, 0.12);
+  font-size: 30rpx;
+  font-weight: 800;
+  color: #0369a1;
+  background: linear-gradient(135deg, #e0f2fe, #c7d2fe);
+  border: 4rpx solid #ffffff;
+  box-shadow: 0 16rpx 32rpx -18rpx rgba(15, 23, 42, 0.7);
 }
 
-/* 冠军头像更大 + 金色光环 */
 .podium-1 .podium-avatar {
-  width: 128rpx;
-  height: 128rpx;
-  font-size: 44rpx;
-  box-shadow:
-    0 0 0 6rpx #ffffff,
-    0 0 0 10rpx rgba(245, 158, 11, 0.32),
-    0 16rpx 34rpx rgba(180, 83, 9, 0.22);
+  width: 118rpx;
+  height: 118rpx;
+  font-size: 38rpx;
+  border-color: #fde68a;
+  box-shadow: 0 20rpx 40rpx -18rpx rgba(245, 158, 11, 0.8);
 }
 
-/* 自己上榜：蓝色光环 */
 .podium-me {
-  box-shadow:
-    0 0 0 6rpx #ffffff,
-    0 0 0 10rpx rgba(14, 165, 233, 0.45),
-    0 12rpx 26rpx rgba(14, 165, 233, 0.2);
+  border-color: #38bdf8;
 }
 
 .podium-medal {
   position: absolute;
-  top: -8rpx;
-  left: 50%;
-  width: 40rpx;
-  height: 40rpx;
-  font-size: 22rpx;
-  font-weight: 800;
-  line-height: 34rpx;
-  color: #ffffff;
-  text-align: center;
-  border: 3rpx solid #ffffff;
+  right: -4rpx;
+  bottom: -4rpx;
+  width: 34rpx;
+  height: 34rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
-  transform: translateX(-50%);
+  font-size: 18rpx;
+  font-weight: 800;
+  color: #ffffff;
+  border: 3rpx solid #ffffff;
 }
 
 .medal-1 {
-  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  background: #f59e0b;
 }
 
 .medal-2 {
-  background: linear-gradient(135deg, #cbd5e1, #94a3b8);
+  background: #94a3b8;
 }
 
 .medal-3 {
-  background: linear-gradient(135deg, #fda4af, #fb7185);
+  background: #fb923c;
 }
 
 .podium-name {
-  max-width: 100%;
-  margin-top: 16rpx;
+  width: 100%;
+  margin-top: 12rpx;
   font-size: 23rpx;
-  font-weight: 600;
-  color: var(--ink);
+  font-weight: 700;
   text-align: center;
+  color: var(--ink);
 }
 
 .podium-count {
   margin-top: 2rpx;
-  font-size: 26rpx;
+  font-size: 22rpx;
   font-weight: 800;
-  color: #0284c7;
+  color: var(--brand-deep);
 }
 
-/* 台基：三档高度做出领奖台轮廓 */
 .podium-base {
   width: 100%;
-  margin-top: 14rpx;
-  border-radius: 16rpx 16rpx 0 0;
+  margin-top: 12rpx;
+  border-radius: 18rpx 18rpx 0 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(224, 242, 254, 0.6));
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 -10rpx 30rpx -24rpx rgba(15, 23, 42, 0.5);
 }
 
 .base-1 {
-  height: 92rpx;
-  background: linear-gradient(180deg, #fde68a, #fbbf24);
+  height: 112rpx;
+  background: linear-gradient(180deg, #fef3c7, #fde68a);
 }
 
 .base-2 {
-  height: 62rpx;
-  background: linear-gradient(180deg, #e2e8f0, #cbd5e1);
+  height: 76rpx;
 }
 
 .base-3 {
-  height: 42rpx;
-  background: linear-gradient(180deg, #fecdd3, #fda4af);
+  height: 56rpx;
+  background: linear-gradient(180deg, #ffedd5, #fed7aa);
 }
 
 /* ---------------- 列表 ---------------- */
 
 .list {
-  margin-top: 24rpx;
+  margin-top: 10rpx;
+  overflow: hidden;
+  border-radius: 28rpx;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow);
 }
 
 .row {
   display: flex;
-  gap: 18rpx;
   align-items: center;
-  padding: 18rpx 24rpx;
-  margin-bottom: 12rpx;
-  background: var(--surface);
-  border-radius: 22rpx;
-  box-shadow: 0 4rpx 16rpx rgba(15, 23, 42, 0.04);
+  gap: 16rpx;
+  padding: 22rpx 26rpx;
+  border-bottom: 1rpx solid #f1f5f9;
+}
+
+.row:last-child {
+  border-bottom: none;
 }
 
 .row-me {
-  background: linear-gradient(120deg, #eff6ff, #e0f2fe);
-  box-shadow: 0 0 0 2rpx #bae6fd;
+  background: linear-gradient(90deg, #f0f9ff, #f5f3ff);
 }
 
 .rank {
-  width: 48rpx;
-  font-size: 26rpx;
-  font-weight: 700;
+  width: 44rpx;
+  font-size: 24rpx;
+  font-weight: 800;
   color: var(--ink-3);
   text-align: center;
 }
 
+.avatar-sm {
+  width: 68rpx;
+  height: 68rpx;
+  font-size: 26rpx;
+}
+
 .name {
   flex: 1;
-  font-size: 27rpx;
+  min-width: 0;
+  font-size: 26rpx;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .count {
-  font-size: 28rpx;
-  font-weight: 800;
-  color: #0284c7;
-}
-
-.avatar-sm {
-  width: 64rpx;
-  height: 64rpx;
   font-size: 26rpx;
-  border-radius: 50%;
+  font-weight: 800;
+  color: var(--ink);
 }
 
-/* ---------------- 占位 ---------------- */
+/* ---------------- 状态 ---------------- */
 
 .podium-skeleton {
-  margin-top: 24rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
+  margin-top: 30rpx;
 }
 
 .sk-podium {
   height: 300rpx;
-  margin-bottom: 20rpx;
+  border-radius: 30rpx;
 }
 
 .sk-row {
-  height: 96rpx;
-  margin-bottom: 12rpx;
+  height: 88rpx;
+  border-radius: 22rpx;
 }
 
 .placeholder {
   display: flex;
   flex-direction: column;
-  gap: 12rpx;
   align-items: center;
-  padding: 100rpx 0;
-  text-align: center;
+  gap: 14rpx;
+  padding: 120rpx 0;
 }
 
 .placeholder-emoji {
@@ -323,8 +371,6 @@
 
 .foot {
   display: block;
-  margin-top: 28rpx;
-  font-size: 22rpx;
-  color: var(--ink-3);
+  margin-top: 26rpx;
   text-align: center;
 }

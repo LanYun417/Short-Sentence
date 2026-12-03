@@ -1,8 +1,11 @@
 .practice {
+  position: relative;
   min-height: 100vh;
   padding: 16rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
-  /* 顶部一层极淡的品牌色，卡片下方的留白不至于死灰 */
-  background: linear-gradient(180deg, #f2f9ff 0%, var(--bg) 46%);
+  background:
+    radial-gradient(900rpx 520rpx at 100% -4%, rgba(56, 189, 248, 0.2), transparent 62%),
+    radial-gradient(760rpx 460rpx at -10% 34%, rgba(139, 92, 246, 0.12), transparent 60%),
+    linear-gradient(180deg, #f6faff 0%, #f3f6fb 52%);
 }
 
 /* 卡片入场：放在 .flip 这层（内层有 3D transform，动画挂上去会打架） */
@@ -28,21 +31,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 88rpx;
+  height: 96rpx;
 }
 
 .back {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 64rpx;
-  height: 64rpx;
+  width: 72rpx;
+  height: 72rpx;
   font-size: 44rpx;
   line-height: 1;
   color: var(--ink-2);
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1rpx solid rgba(255, 255, 255, 0.95);
   border-radius: 50%;
-  box-shadow: 0 4rpx 14rpx rgba(15, 23, 42, 0.06);
+  box-shadow: var(--shadow-sm);
 }
 
 .back-hover {
@@ -51,24 +55,26 @@
 
 .modes {
   display: flex;
-  padding: 4rpx;
-  background: #eef2f7;
+  padding: 6rpx;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
   border-radius: 999rpx;
+  box-shadow: var(--shadow-sm);
 }
 
 .mode {
-  padding: 10rpx 32rpx;
+  padding: 12rpx 34rpx;
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-2);
   border-radius: 999rpx;
-  transition: all 0.2s ease;
+  transition: all 0.22s ease;
 }
 
 .mode-active {
-  color: #0284c7;
-  background: #ffffff;
-  box-shadow: 0 4rpx 12rpx rgba(15, 23, 42, 0.08);
+  color: #ffffff;
+  background: linear-gradient(135deg, #0ea5e9, #6366f1);
+  box-shadow: 0 10rpx 22rpx -12rpx rgba(37, 99, 235, 0.75);
 }
 
 .progress {
@@ -150,10 +156,13 @@
 
 .face {
   grid-area: 1 / 1;
-  padding: 32rpx;
+  padding: 30rpx;
   background: #ffffff;
-  border-radius: 36rpx;
-  box-shadow: 0 16rpx 40rpx rgba(15, 23, 42, 0.08);
+  border: 1rpx solid rgba(255, 255, 255, 0.95);
+  border-radius: 40rpx;
+  box-shadow:
+    0 30rpx 70rpx -34rpx rgba(15, 23, 42, 0.55),
+    0 2rpx 0 rgba(255, 255, 255, 0.9) inset;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
@@ -173,9 +182,10 @@
 .q-image {
   display: block;
   width: 100%;
-  height: 348rpx;
-  margin-bottom: 24rpx;
-  border-radius: 24rpx;
+  height: 376rpx;
+  margin-bottom: 26rpx;
+  border-radius: 28rpx;
+  box-shadow: 0 18rpx 40rpx -26rpx rgba(15, 23, 42, 0.55);
 }
 
 .q-meta {
@@ -187,23 +197,27 @@
 .q-translation {
   display: block;
   margin-top: 20rpx;
-  font-size: 40rpx;
-  font-weight: 700;
+  font-size: 42rpx;
+  font-weight: 800;
   line-height: 1.4;
   color: var(--ink);
-  letter-spacing: -0.5rpx;
+  letter-spacing: -1rpx;
 }
 
 .q-input {
   width: 100%;
-  height: 104rpx;
+  height: 108rpx;
   margin-top: 32rpx;
   padding: 0 28rpx;
   font-size: 30rpx;
   color: var(--ink);
-  background: #f6f8fb;
-  border: 2rpx solid #e8eef6;
-  border-radius: 24rpx;
+  background: #f7faff;
+  border: 2rpx solid #e7edf5;
+  border-radius: 26rpx;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
 }
 
 .q-input-ph {

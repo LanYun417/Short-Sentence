@@ -10,6 +10,7 @@ import { absoluteUrl, initialOf } from '../../utils/format';
 import { goLogin, goPractice, goStages, switchTab } from '../../utils/nav';
 import { syncNoticeBadge } from '../../utils/notice-badge';
 import { getCachedUser, getDifficulty, setDifficulty } from '../../utils/storage';
+import { selectTabBar } from '../../utils/tabbar';
 
 /** 难度档位（与后端 Sentence.difficulty 对齐）。 */
 const DIFFICULTIES = [
@@ -87,6 +88,7 @@ Page<IndexData, IndexCustom>({
   },
 
   async onShow() {
+    selectTabBar(this, 0);
     await sessionReady();
     if (!isLoggedIn()) {
       goLogin();

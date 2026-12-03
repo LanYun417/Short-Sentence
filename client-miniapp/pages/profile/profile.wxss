@@ -1,106 +1,136 @@
-.user-card {
+.profile {
   position: relative;
-  display: flex;
-  gap: 24rpx;
-  align-items: center;
   overflow: hidden;
-  background: linear-gradient(135deg, #0ea5e9, #38bdf8 58%, #7dd3fc);
-  box-shadow: 0 18rpx 40rpx rgba(14, 165, 233, 0.28);
 }
 
-/* 装饰光斑：让大面积渐变不显得空 */
-.user-blob {
-  position: absolute;
-  top: -120rpx;
-  right: -80rpx;
+/* ---------------- 用户卡 ---------------- */
+
+.profile-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 36rpx 32rpx 28rpx;
+  border-radius: 42rpx;
+  color: #ffffff;
+  background: linear-gradient(145deg, #0b2a4a 0%, #0e7490 48%, #4338ca 100%);
+  box-shadow: 0 40rpx 80rpx -38rpx rgba(8, 47, 94, 0.85);
+}
+
+.profile-aurora-a {
+  top: -90rpx;
+  right: -60rpx;
+  width: 280rpx;
+  height: 280rpx;
+  background: rgba(56, 189, 248, 0.5);
+}
+
+.profile-aurora-b {
+  bottom: -130rpx;
+  left: -90rpx;
   width: 300rpx;
   height: 300rpx;
-  background: rgba(255, 255, 255, 0.18);
-  border-radius: 50%;
-  animation: ss-breathe 6.5s ease-in-out infinite;
+  background: rgba(251, 113, 133, 0.3);
+  animation-delay: 1.2s;
 }
 
-/* 头像外圈：白环，在渐变底上把头像"抠"出来 */
-.avatar-ring {
+.profile-top {
   position: relative;
-  padding: 5rpx;
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: 50%;
-}
-
-.avatar-lg {
-  width: 120rpx;
-  height: 120rpx;
-  font-size: 44rpx;
-}
-
-.user-info {
+  z-index: 1;
   display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.profile-avatar-ring {
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 0 1rpx rgba(255, 255, 255, 0.3);
+}
+
+.avatar-xl {
+  width: 108rpx;
+  height: 108rpx;
+  font-size: 42rpx;
+  background: linear-gradient(135deg, #e0f2fe, #c7d2fe);
+}
+
+.profile-id {
   flex: 1;
-  flex-direction: column;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.user-name {
-  overflow: hidden;
-  font-size: 38rpx;
+.profile-name {
+  font-size: 40rpx;
   font-weight: 800;
-  color: #ffffff;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  letter-spacing: -1rpx;
 }
 
-.user-sub {
-  margin-top: 6rpx;
-  overflow: hidden;
-  font-size: 24rpx;
-  color: rgba(255, 255, 255, 0.82);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.profile-account {
+  margin-top: 2rpx;
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.62);
 }
 
-/* 统计 */
-.stats {
+.profile-badge {
+  align-self: flex-start;
+  margin-top: 10rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 19rpx;
+  font-weight: 700;
+  color: #e0f2fe;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1rpx solid rgba(255, 255, 255, 0.18);
+}
+
+.profile-stats {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  margin-top: 24rpx;
-  padding: 32rpx 16rpx;
+  gap: 10rpx;
+  margin-top: 30rpx;
+  padding: 20rpx 10rpx;
+  border-radius: 26rpx;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1rpx solid rgba(255, 255, 255, 0.14);
 }
 
-.stat {
-  display: flex;
+.pstat {
   flex: 1;
+  display: flex;
   flex-direction: column;
   align-items: center;
 }
 
-.stat-num {
-  font-size: 40rpx;
-  font-weight: 700;
-  color: var(--ink);
+.pstat-num {
+  font-size: 36rpx;
+  font-weight: 800;
+  letter-spacing: -1rpx;
 }
 
-.stat-label {
-  margin-top: 4rpx;
-  font-size: 22rpx;
-  color: var(--ink-3);
+.pstat-label {
+  margin-top: 2rpx;
+  font-size: 19rpx;
+  color: rgba(255, 255, 255, 0.55);
 }
 
-.stat-divider {
-  width: 2rpx;
-  height: 52rpx;
-  background: var(--line);
+.pstat-line {
+  width: 1rpx;
+  height: 34rpx;
+  background: rgba(255, 255, 255, 0.16);
 }
 
-/* 功能入口 */
+/* ---------------- 菜单 ---------------- */
+
+.menu-section {
+  margin-top: 32rpx;
+}
+
 .menu-grid {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 16rpx;
-  padding: 12rpx 0;
-  background: #ffffff;
-  border-radius: 28rpx;
-  box-shadow: 0 8rpx 30rpx rgba(15, 23, 42, 0.06);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12rpx;
 }
 
 .menu-item {
@@ -108,67 +138,70 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 33.333%;
-  padding: 20rpx 0;
-  border-radius: 20rpx;
-  /* 按压反馈只做缩放：hover-class 是瞬时切换，靠这行让按下/回弹都是「缩一下」而不是硬跳 */
-  transition: transform 120ms ease;
+  padding: 22rpx 8rpx 18rpx;
+  border-radius: 26rpx;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease;
+}
+
+.menu-item-hover {
+  transform: scale(0.95);
+  background: #ffffff;
+}
+
+.menu-icon {
+  width: 46rpx;
+  height: 46rpx;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+}
+
+.menu-label {
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .menu-dot {
   position: absolute;
-  top: 10rpx;
-  right: 50%;
+  top: 12rpx;
+  right: 14rpx;
   min-width: 30rpx;
   height: 30rpx;
   padding: 0 8rpx;
-  margin-right: 4rpx;
-  font-size: 18rpx;
-  line-height: 30rpx;
-  color: #ffffff;
-  text-align: center;
-  background: var(--danger);
   border-radius: 999rpx;
+  font-size: 17rpx;
+  line-height: 30rpx;
+  text-align: center;
+  color: #ffffff;
+  background: #fb7185;
+  box-shadow: 0 6rpx 14rpx -6rpx rgba(251, 113, 133, 0.8);
 }
 
-/* 按压：只缩小、不铺高亮底色（宫格本身没有卡片底，铺色会显得脏） */
-.menu-item-hover {
-  transform: scale(0.94);
-}
+/* ---------------- 操作 ---------------- */
 
-/* 图标做成圆角色块：SVG 内联为背景图（style 里下发 background-image），线性风格统一品牌蓝 */
-.menu-icon {
-  width: 72rpx;
-  height: 72rpx;
-  background-color: #e0f2fe;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 40rpx 40rpx;
-  border-radius: 22rpx;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.menu-label {
-  margin-top: 6rpx;
-  font-size: 22rpx;
-  color: var(--ink-2);
-}
-
-/* 操作列表 */
 .actions {
-  margin-top: 24rpx;
+  margin-top: 32rpx;
   overflow: hidden;
-  background: #ffffff;
   border-radius: 28rpx;
-  box-shadow: 0 8rpx 30rpx rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.82);
+  border: 1rpx solid rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-sm);
 }
 
 .action {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 30rpx 32rpx;
-  border-bottom: 2rpx solid #f4f7fb;
+  gap: 18rpx;
+  padding: 26rpx 28rpx;
+  border-bottom: 1rpx solid #f1f5f9;
+  transition: background 0.18s ease;
 }
 
 .action:last-child {
@@ -179,13 +212,36 @@
   background: #f8fafc;
 }
 
+.action-icon {
+  width: 52rpx;
+  height: 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16rpx;
+  font-size: 26rpx;
+  font-weight: 800;
+}
+
+.action-icon-blue {
+  color: #0369a1;
+  background: #e0f2fe;
+}
+
+.action-icon-rose {
+  color: #be123c;
+  background: #ffe4e6;
+}
+
 .action-label {
-  font-size: 28rpx;
+  flex: 1;
+  font-size: 27rpx;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .action-danger .action-label {
-  color: var(--danger);
+  color: #be123c;
 }
 
 .action-arrow {
@@ -194,28 +250,34 @@
 }
 
 .logout {
-  margin-top: 40rpx;
+  margin-top: 24rpx;
+  height: 92rpx;
+  font-size: 27rpx;
+  color: var(--ink-2);
+}
+
+/* ---------------- 页脚 ---------------- */
+
+.foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10rpx;
+  margin-top: 34rpx;
 }
 
 .legal-links {
   display: flex;
-  gap: 16rpx;
   align-items: center;
-  justify-content: center;
-  margin-bottom: 16rpx;
+  gap: 12rpx;
 }
 
 .legal-link {
-  font-size: 24rpx;
-  color: var(--brand);
+  font-size: 21rpx;
+  color: var(--brand-deep);
 }
 
 .legal-sep {
-  font-size: 24rpx;
+  font-size: 21rpx;
   color: var(--ink-3);
-}
-
-.foot {
-  margin-top: 48rpx;
-  text-align: center;
 }

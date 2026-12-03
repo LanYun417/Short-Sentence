@@ -11,6 +11,7 @@ import { showError } from '../../utils/feedback';
 import { absoluteUrl, initialOf, withThousands } from '../../utils/format';
 import { goLogin } from '../../utils/nav';
 import { getCachedUser } from '../../utils/storage';
+import { selectTabBar } from '../../utils/tabbar';
 
 /** 周期选项。 */
 const PERIODS = [
@@ -71,6 +72,7 @@ Page<LeaderboardData, LeaderboardCustom>({
   },
 
   async onShow() {
+    selectTabBar(this, 2);
     await sessionReady();
     if (!isLoggedIn()) {
       goLogin();

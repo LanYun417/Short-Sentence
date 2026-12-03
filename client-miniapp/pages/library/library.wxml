@@ -1,18 +1,33 @@
-<view class="page">
-  <view class="tabs">
+<view class="page library">
+  <view class="lib-head anim-up">
+    <view>
+      <text class="eyebrow">YOUR SENTENCES</text>
+      <text class="title">语句库</text>
+    </view>
+    <text class="lib-sub">收藏、记录与复习</text>
+  </view>
+
+  <view class="tabs anim-up d1">
     <view class="tab {{tab === 'favorites' ? 'tab-active' : ''}}" data-tab="favorites" bindtap="onSwitchTab">收藏</view>
     <view class="tab {{tab === 'history' ? 'tab-active' : ''}}" data-tab="history" bindtap="onSwitchTab">记录</view>
     <view class="tab {{tab === 'review' ? 'tab-active' : ''}}" data-tab="review" bindtap="onSwitchTab">复习</view>
   </view>
 
-  <view wx:if="{{tab === 'history'}}" class="kinds">
+  <view wx:if="{{tab === 'history'}}" class="kinds anim-fade d1">
     <view class="chip {{kind === 'all' ? 'chip-active' : ''}}" data-kind="all" bindtap="onPickKind">全部</view>
     <view class="chip {{kind === 'wrong' ? 'chip-active' : ''}}" data-kind="wrong" bindtap="onPickKind">错题</view>
     <view class="chip {{kind === 'right' ? 'chip-active' : ''}}" data-kind="right" bindtap="onPickKind">对题</view>
   </view>
 
-  <view wx:if="{{tab === 'review' && plan && plan.total > 0}}" class="plan-card">
-    <view class="plan-title">今日复习计划</view>
+  <view wx:if="{{tab === 'review' && plan && plan.total > 0}}" class="plan-card anim-pop d2">
+    <view class="plan-top">
+      <view class="plan-icon">✦</view>
+      <view class="plan-copy">
+        <text class="plan-kicker">TODAY REVIEW</text>
+        <text class="plan-title">今日复习计划</text>
+      </view>
+      <text class="plan-badge">{{plan.total}} 张</text>
+    </view>
     <view class="plan-stats">
       <view class="plan-stat"><text class="plan-num">{{plan.total}}</text><text class="plan-label">到期待复习</text></view>
       <view class="plan-stat"><text class="plan-num plan-overdue">{{plan.overdue}}</text><text class="plan-label">已逾期</text></view>
