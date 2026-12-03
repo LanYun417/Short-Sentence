@@ -349,14 +349,7 @@
 }
 
 .start {
-  justify-content: space-between;
-  padding: 0 42rpx;
   font-size: 34rpx;
-}
-
-.start-arrow {
-  font-size: 38rpx;
-  font-weight: 400;
 }
 
 .review {
