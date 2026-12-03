@@ -85,7 +85,11 @@ interface PracticeCustom {
   categoryId: number;
   /** 题库入口带过来的节日限定 */
   festival: string;
+  /** 翻牌后预取的下一题（切模式/失败时丢弃） */
+  prefetched: NextQuestion | null;
+  buildNextParams(): NextQuestionParams;
   loadQuestion(): Promise<void>;
+  prefetchNext(): Promise<void>;
   currentAnswer(): string;
   parseOptions(options: Record<string, string | undefined>): void;
   onInput(event: WechatMiniprogram.CustomEvent<{ value: string }>): void;
@@ -151,6 +155,7 @@ Page<PracticeData, PracticeCustom>({
   onlyReview: false,
   categoryId: 0,
   festival: '',
+  prefetched: null,
 
   async onLoad(options: Record<string, string | undefined>) {
     this.parseOptions(options);
@@ -169,25 +174,31 @@ Page<PracticeData, PracticeCustom>({
     this.festival = options.festival ? decodeURIComponent(options.festival) : '';
   },
 
-  /** 抽下一张卡。 */
+  /** 当前抽题参数（正常抽题与预取共用）。 */
+  buildNextParams(): NextQuestionParams {
+    const params: NextQuestionParams = {};
+    if (this.onlyReview) {
+      // 纯复习不给难度：难度只作用于新题，复习题必须按间隔排期走
+      params.source = 'review';
+      return params;
+    }
+    params.difficulty = getDifficulty();
+    if (this.categoryId) {
+      params.categoryId = this.categoryId;
+    }
+    if (this.festival) {
+      params.festival = this.festival;
+    }
+    return params;
+  },
+
+  /** 抽下一张卡：翻牌后预取过的题直接用，省掉一次网络等待。 */
   async loadQuestion() {
     this.setData({ loading: true, errorText: '' });
+    const prefetched = this.prefetched;
+    this.prefetched = null;
     try {
-      const difficulty = getDifficulty();
-      const params: NextQuestionParams = {};
-      if (this.onlyReview) {
-        // 纯复习不给难度：难度只作用于新题，复习题必须按间隔排期走
-        params.source = 'review';
-      } else {
-        params.difficulty = difficulty;
-        if (this.categoryId) {
-          params.categoryId = this.categoryId;
-        }
-        if (this.festival) {
-          params.festival = this.festival;
-        }
-      }
-      const question = await fetchNextQuestion(params);
+      const question = prefetched ?? (await fetchNextQuestion(this.buildNextParams()));
       const goal = question.todayGoal || 0;
       const percent = goal > 0 ? Math.max(0, Math.min(100, Math.round((question.todayDone / goal) * 100))) : 0;
       // 拼词词块恒定下发；万一老题缺词块，退回默写模式，避免「无词可点」卡死
@@ -214,6 +225,18 @@ Page<PracticeData, PracticeCustom>({
     } catch (error) {
       this.setData({ loading: false, errorText: '抽题失败，请检查网络后重试' });
       showError(error, '抽题失败，请稍后重试');
+    }
+  },
+
+  /** 提交成功后静默预取下一题；失败不打扰，点下一题时再正常拉。 */
+  async prefetchNext() {
+    if (this.prefetched) {
+      return;
+    }
+    try {
+      this.prefetched = await fetchNextQuestion(this.buildNextParams());
+    } catch {
+      // 预取失败忽略
     }
   },
 
@@ -299,6 +322,7 @@ Page<PracticeData, PracticeCustom>({
       haptic(result.isCorrect ? 'light' : 'medium');
       // 答题会改变今日进度 / XP / 成就 / 复习池：让 Tab 页下次 onShow 重新拉取
       invalidateFresh();
+      void this.prefetchNext();
       if (result.isCorrect) {
         toastSuccess('答对了');
       }
@@ -326,6 +350,7 @@ Page<PracticeData, PracticeCustom>({
       return;
     }
     setAnswerMode(mode);
+    this.prefetched = null;
     this.setData({ mode });
     void this.loadQuestion();
   },

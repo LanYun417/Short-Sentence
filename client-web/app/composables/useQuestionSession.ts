@@ -128,21 +128,59 @@ export function useQuestionSession(
   const source = ref<'review' | null>(initialSource);
   /** 可选的节日题库（只含有就绪题目的节日） */
   const festivals = ref<FestivalBank[]>([]);
+  /**
+   * 翻牌后提前抽好的下一题。
+   * 用户读结果时把网络等待藏起来；切难度/题库/模式时丢弃，避免拿到旧范围的题。
+   */
+  const prefetched = ref<NextQuestion | null>(null);
 
-  /** 拉取下一张卡（清空上一轮结果）。 */
+  /** 当前抽题参数（loadNext 与预取共用，避免两处条件漂移）。 */
+  function nextQuery(): Record<string, unknown> {
+    return {
+      // 纯复习不给难度：难度只作用于新题，复习题必须按间隔排期走
+      difficulty: source.value === 'review' ? undefined : difficulty.value,
+      festival: festival.value ?? undefined,
+      categoryId: category.value ?? undefined,
+      source: source.value ?? undefined,
+    };
+  }
+
+  /** 清掉预取（范围/模式变了，旧题不能再用）。 */
+  function clearPrefetch(): void {
+    prefetched.value = null;
+  }
+
+  /** 提前拉下一题；失败静默，用户点「下一题」时仍走正常加载。 */
+  async function prefetchNext(): Promise<void> {
+    if (prefetched.value || loading.value) {
+      return;
+    }
+    const forSentenceId = question.value?.sentenceId;
+    try {
+      const next = await apiFetch<NextQuestion>('/client/questions/next', { query: nextQuery() });
+      // 用户可能已经切范围/换题，只有仍停在提交那一题时才收下
+      if (question.value?.sentenceId === forSentenceId && !prefetched.value) {
+        prefetched.value = next;
+      }
+    } catch {
+      // 预取失败不打扰用户
+    }
+  }
+
+  /** 拉取下一张卡（清空上一轮结果）；有预取时直接切换，不再等网络。 */
   async function loadNext(): Promise<void> {
-    loading.value = true;
     errorMessage.value = '';
+    if (prefetched.value) {
+      question.value = prefetched.value;
+      prefetched.value = null;
+      result.value = null;
+      return;
+    }
+    loading.value = true;
     try {
       question.value = await apiFetch<NextQuestion>('/client/questions/next', {
         // festival / categoryId 为 undefined 时 ofetch 会自动省略该参数（走日常混抽）
-        query: {
-          // 纯复习不给难度：难度只作用于新题，复习题必须按间隔排期走
-          difficulty: source.value === 'review' ? undefined : difficulty.value,
-          festival: festival.value ?? undefined,
-          categoryId: category.value ?? undefined,
-          source: source.value ?? undefined,
-        },
+        query: nextQuery(),
       });
       result.value = null;
     } catch (error) {
@@ -166,6 +204,7 @@ export function useQuestionSession(
     category.value = null;
     // 切进专项题库即退出复习模式：两个范围同时存在会让「只刷到期题」失去意义
     source.value = null;
+    clearPrefetch();
     await loadNext();
   }
 
@@ -177,6 +216,7 @@ export function useQuestionSession(
     category.value = id;
     festival.value = null;
     source.value = null;
+    clearPrefetch();
     await loadNext();
   }
 
@@ -186,6 +226,7 @@ export function useQuestionSession(
       return;
     }
     source.value = null;
+    clearPrefetch();
     await loadNext();
   }
 
@@ -194,6 +235,7 @@ export function useQuestionSession(
     const next = Math.min(3, Math.max(1, value));
     difficulty.value = next;
     persistDifficulty(difficultyCookie, next);
+    clearPrefetch();
     await loadNext();
   }
 
@@ -230,6 +272,8 @@ export function useQuestionSession(
         method: 'POST',
         body: { userAnswer: answer, elapsedMs: 0, mode: mode.value },
       });
+      // 结果展示期间预取下一题：点「下一题」直接出卡
+      void prefetchNext();
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : '提交失败';
     } finally {
