@@ -678,3 +678,21 @@ scroll-view {
   pointer-events: none;
   animation: ss-breathe 6s ease-in-out infinite;
 }
+
+/* 系统「减少动态效果」：保留信息层级，停掉循环/入场动画，低端机更稳 */
+@media (prefers-reduced-motion: reduce) {
+  .anim-up,
+  .anim-fade,
+  .anim-pop,
+  .anim-left,
+  .float-slow,
+  .aurora,
+  .btn-primary::before,
+  .feature-emoji,
+  .level-bar-sheen,
+  .hero-bar-sheen,
+  .mem-bar {
+    animation: none !important;
+    transition: none !important;
+  }
+}

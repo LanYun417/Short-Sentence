@@ -103,7 +103,7 @@ function makeService(options?: { dueRows?: Array<{ sentenceId: bigint }> }) {
 
   const service = new QuestionsService(
     prisma as unknown as PrismaService,
-    { findById: vi.fn(async () => ({ fileUrl: 'http://x/y.webp' })) } as never,
+    { findById: vi.fn(async () => ({ fileUrl: 'http://x/y.webp' })), existsOnDisk: vi.fn(async () => true) } as never,
     { getToday: vi.fn(async () => null), recordAnswer: vi.fn(async () => {}) } as never,
     {
       awardXp: vi.fn(async () => 0),

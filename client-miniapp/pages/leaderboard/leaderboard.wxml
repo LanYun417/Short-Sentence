@@ -87,7 +87,7 @@
       >
         <text class="rank mono">{{item.rank}}</text>
         <view class="avatar avatar-sm">
-          <image wx:if="{{item.avatarUrl}}" class="avatar-image" src="{{item.avatarUrl}}" mode="aspectFill" />
+          <image wx:if="{{item.avatarUrl}}" class="avatar-image" src="{{item.avatarUrl}}" mode="aspectFill" lazy-load />
           <text wx:else>{{item.initial}}</text>
         </view>
         <text class="name ellipsis">{{item.nickname}}</text>

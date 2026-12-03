@@ -137,7 +137,7 @@
         style="animation-delay: {{index < 10 ? index * 45 : 0}}ms"
       >
         <view class="ach-art-wrap">
-          <image wx:if="{{item.artSrc}}" class="ach-art" src="{{item.artSrc}}" mode="aspectFit" />
+          <image wx:if="{{item.artSrc}}" class="ach-art" src="{{item.artSrc}}" mode="aspectFit" lazy-load />
           <view wx:else class="ach-icon {{item.unlocked ? 'ach-icon-on' : ''}}">{{item.initial}}</view>
           <view wx:if="{{item.unlocked}}" class="ach-check">✓</view>
         </view>

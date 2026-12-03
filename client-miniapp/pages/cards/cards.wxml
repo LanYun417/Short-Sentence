@@ -86,7 +86,7 @@
 
           <!-- 正面：配图、标题与句子译文，默认朝向用户 -->
           <view class="flip-face flip-front">
-            <image wx:if="{{detail.imageUrl}}" class="sheet-img" src="{{detail.imageUrl}}" mode="aspectFill" />
+            <image wx:if="{{detail.imageUrl}}" class="sheet-img" src="{{detail.imageUrl}}" mode="aspectFill" lazy-load />
             <text class="sheet-date">{{detail.bizDate}}</text>
             <text class="sheet-title">{{detail.title}}</text>
             <text class="sheet-zh">{{detail.titleZh}}</text>

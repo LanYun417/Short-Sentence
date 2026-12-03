@@ -137,13 +137,25 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
     return headers;
   };
 
-  const send = async (): Promise<ApiEnvelope<T>> =>
-    $fetch<ApiEnvelope<T>>(`${config.public.apiBaseUrl}${path}`, {
-      method,
-      body: options.body as Record<string, unknown> | undefined,
-      query: options.query,
-      headers: buildHeaders(),
-    });
+  const send = async (allowRetry = method === 'GET'): Promise<ApiEnvelope<T>> => {
+    try {
+      return await $fetch<ApiEnvelope<T>>(`${config.public.apiBaseUrl}${path}`, {
+        method,
+        body: options.body as Record<string, unknown> | undefined,
+        query: options.query,
+        headers: buildHeaders(),
+        // GET 15s / 写请求 30s：网络挂起时不要一直转圈；超时由下方 catch 统一报错
+        timeout: method === 'GET' ? 15_000 : 30_000,
+      });
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      // 只对幂等的 GET 在网络异常/5xx 时重试一次；401/4xx 交给外层处理
+      if (allowRetry && (status === undefined || status >= 500)) {
+        return send(false);
+      }
+      throw error;
+    }
+  };
 
   try {
     const response = await send();

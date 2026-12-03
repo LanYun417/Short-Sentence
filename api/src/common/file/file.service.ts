@@ -48,6 +48,17 @@ function validateUpload(originalName: string, mimeType: string): { ext: string; 
 
 @Injectable()
 export class FileService {
+  /**
+   * fileId → fileUrl 的进程内缓存。
+   *
+   * 文件 URL 一旦写入不会变化（内容哈希去重、文件名带随机段），而题目/复习/收藏列表
+   * 会反复按 imageFileId 取 URL；不缓存时每次列表请求都是一串 findUnique（N+1）。
+   * 这里只缓存 URL，不缓存文件元信息，管理端仍走 findById 拿实时记录。
+   */
+  private readonly urlCache = new Map<number, { url: string | null; at: number }>();
+  private static readonly URL_CACHE_TTL = 10 * 60_000;
+  private static readonly URL_CACHE_MAX = 2000;
+
   constructor(private readonly prisma: PrismaService) {}
 
   /** 确保上传目录存在。 */
@@ -123,6 +134,62 @@ export class FileService {
     return record ? this.toFileItem(record) : null;
   }
 
+  /** 按 id 取 fileUrl（带缓存；批量场景优先用 findUrlsByIds）。 */
+  async findUrlById(id: number): Promise<string | null> {
+    const urls = await this.findUrlsByIds([id]);
+    return urls.get(id) ?? null;
+  }
+
+  /**
+   * 批量按 id 取 fileUrl：一次 findMany 补齐未命中的 id，避免列表逐条 findUnique。
+   * 返回 Map 只包含真实存在的文件；不存在/已删除的 id 不会出现在 Map 里。
+   */
+  async findUrlsByIds(ids: number[]): Promise<Map<number, string>> {
+    const unique = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
+    const result = new Map<number, string>();
+    if (unique.length === 0) {
+      return result;
+    }
+
+    const now = Date.now();
+    const missing: number[] = [];
+    for (const id of unique) {
+      const cached = this.urlCache.get(id);
+      if (cached && now - cached.at < FileService.URL_CACHE_TTL) {
+        if (cached.url) {
+          result.set(id, cached.url);
+        }
+        continue;
+      }
+      missing.push(id);
+    }
+
+    if (missing.length > 0) {
+      const rows = await this.prisma.file.findMany({
+        where: { id: { in: missing.map((id) => BigInt(id)) } },
+        select: { id: true, fileUrl: true },
+      });
+      const found = new Map(rows.map((row) => [Number(row.id), row.fileUrl]));
+      for (const id of missing) {
+        const url = found.get(id) ?? null;
+        this.urlCache.set(id, { url, at: now });
+        if (url) {
+          result.set(id, url);
+        }
+      }
+      // 简单容量控制：Map 保持插入顺序，超限时丢最老的条目
+      while (this.urlCache.size > FileService.URL_CACHE_MAX) {
+        const oldest = this.urlCache.keys().next().value;
+        if (oldest === undefined) {
+          break;
+        }
+        this.urlCache.delete(oldest);
+      }
+    }
+
+    return result;
+  }
+
   /**
    * 文件记录在库、但物理文件是否还在磁盘上。
    *
@@ -174,6 +241,7 @@ export class FileService {
       await fsp.unlink(diskPath).catch(() => undefined);
     }
     await this.prisma.file.delete({ where: { id: BigInt(id) } });
+    this.urlCache.delete(id);
   }
 
   /** 数据库记录 → 对外 DTO。 */

@@ -1180,6 +1180,9 @@ export class QuestionsService {
       }),
       this.prisma.sentenceFavorite.count({ where }),
     ]);
+    const imageUrls = await this.resolveImageUrls(
+      rows.map((row) => (row.sentence ? Number(row.sentence.imageFileId) : 0)).filter((id) => id > 0),
+    );
     const list: SentenceLibraryItem[] = [];
     for (const row of rows) {
       const sentence = row.sentence;
@@ -1192,7 +1195,7 @@ export class QuestionsService {
         translationZh: sentence.translationZh,
         ipa: sentence.ipa,
         explanation: sentence.explanation,
-        imageUrl: sentence.imageFileId > 0n ? await this.resolveImageUrl(Number(sentence.imageFileId)) : null,
+        imageUrl: sentence.imageFileId > 0n ? (imageUrls.get(Number(sentence.imageFileId)) ?? null) : null,
         categoryName: sentence.category?.name ?? null,
         difficulty: sentence.difficulty,
         createdAt: row.createdAt,
@@ -1246,6 +1249,9 @@ export class QuestionsService {
       }),
       this.prisma.sentenceRecord.count({ where }),
     ]);
+    const imageUrls = await this.resolveImageUrls(
+      rows.map((row) => (row.sentence ? Number(row.sentence.imageFileId) : 0)).filter((id) => id > 0),
+    );
     const list: SentenceLibraryItem[] = [];
     for (const row of rows) {
       const sentence = row.sentence;
@@ -1258,7 +1264,7 @@ export class QuestionsService {
         translationZh: sentence.translationZh,
         ipa: sentence.ipa,
         explanation: sentence.explanation,
-        imageUrl: sentence.imageFileId > 0n ? await this.resolveImageUrl(Number(sentence.imageFileId)) : null,
+        imageUrl: sentence.imageFileId > 0n ? (imageUrls.get(Number(sentence.imageFileId)) ?? null) : null,
         categoryName: sentence.category?.name ?? null,
         difficulty: sentence.difficulty,
         createdAt: row.createdAt,
@@ -1338,6 +1344,9 @@ export class QuestionsService {
       this.prisma.sentenceRecord.count({ where }),
     ]);
 
+    const imageUrls = await this.resolveImageUrls(
+      rows.map((row) => (row.sentence ? Number(row.sentence.imageFileId) : 0)).filter((id) => id > 0),
+    );
     const list: SentenceLibraryItem[] = [];
     for (const row of rows) {
       const sentence = row.sentence;
@@ -1350,7 +1359,7 @@ export class QuestionsService {
         translationZh: sentence.translationZh,
         ipa: sentence.ipa,
         explanation: sentence.explanation,
-        imageUrl: sentence.imageFileId > 0n ? await this.resolveImageUrl(Number(sentence.imageFileId)) : null,
+        imageUrl: sentence.imageFileId > 0n ? (imageUrls.get(Number(sentence.imageFileId)) ?? null) : null,
         categoryName: sentence.category?.name ?? null,
         difficulty: sentence.difficulty,
         createdAt: row.createdAt,
@@ -1756,18 +1765,20 @@ export class QuestionsService {
     });
     const completedToday = new Set(todayRows.map((row) => Number(row.sentenceId))).size;
 
-    const items: ReviewPlanItem[] = await Promise.all(
-      ordered.slice(0, limit).map(async (item) => ({
-        sentenceId: item.sentenceId,
-        translationZh: item.translationZh,
-        imageUrl: item.imageFileId > 0n ? await this.resolveImageUrl(Number(item.imageFileId)) : null,
-        categoryName: item.categoryName,
-        dueAt: item.dueAt,
-        overdue: item.overdue,
-        level: item.level,
-        lastCorrect: item.lastCorrect,
-      })),
+    const preview = ordered.slice(0, limit);
+    const imageUrls = await this.resolveImageUrls(
+      preview.map((item) => Number(item.imageFileId)).filter((id) => id > 0),
     );
+    const items: ReviewPlanItem[] = preview.map((item) => ({
+      sentenceId: item.sentenceId,
+      translationZh: item.translationZh,
+      imageUrl: item.imageFileId > 0n ? (imageUrls.get(Number(item.imageFileId)) ?? null) : null,
+      categoryName: item.categoryName,
+      dueAt: item.dueAt,
+      overdue: item.overdue,
+      level: item.level,
+      lastCorrect: item.lastCorrect,
+    }));
 
     return {
       total: latest.size,
@@ -1930,8 +1941,36 @@ export class QuestionsService {
 
   /** 图片文件 id → 访问 URL（文件缺失返回 null）。 */
   private async resolveImageUrl(fileId: number): Promise<string | null> {
+    const service = this.fileService as Partial<FileService>;
+    if (typeof service.findUrlById === 'function') {
+      return service.findUrlById.call(this.fileService, fileId);
+    }
+    // 兼容测试里的窄桩：只实现了 findById 的 FileService 仍能工作
     const file = await this.fileService.findById(fileId);
     return file?.fileUrl ?? null;
+  }
+
+  /** 批量解析图片 URL：一次 findMany 取全，列表里不再逐条查文件表。 */
+  private async resolveImageUrls(ids: number[]): Promise<Map<number, string>> {
+    const unique = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))];
+    const result = new Map<number, string>();
+    if (unique.length === 0) {
+      return result;
+    }
+    const service = this.fileService as Partial<FileService>;
+    if (typeof service.findUrlsByIds === 'function') {
+      return service.findUrlsByIds.call(this.fileService, unique);
+    }
+    // 兼容测试里的窄桩
+    await Promise.all(
+      unique.map(async (id) => {
+        const file = await this.fileService.findById(id);
+        if (file) {
+          result.set(id, file.fileUrl);
+        }
+      }),
+    );
+    return result;
   }
 
   /** 日期加法（返回新 Date）。 */
