@@ -301,14 +301,11 @@ export class SentenceCardService {
       orderBy: { obtainedAt: 'desc' },
       select: { obtainedAt: true, sentenceCard: true },
     });
-    // 批量取图片 URL，避免 N+1
-    const ids = [...new Set(rows.map((row) => row.sentenceCard.imageFileId).filter((id) => id > 0n))];
-    const files = ids.length
-      ? await this.prisma.file.findMany({ where: { id: { in: ids } }, select: { id: true, fileUrl: true } })
-      : [];
-    const urlMap = new Map(files.map((file) => [String(file.id), file.fileUrl]));
+    // 批量取图片 URL（走带缓存的 FileService，避免句签列表反复查 file 表）
+    const ids = [...new Set(rows.map((row) => Number(row.sentenceCard.imageFileId)).filter((id) => id > 0))];
+    const urlMap = await this.fileService.findUrlsByIds(ids);
     return rows.map((row) =>
-      this.toView(row.sentenceCard, row.obtainedAt, urlMap.get(String(row.sentenceCard.imageFileId)) ?? null),
+      this.toView(row.sentenceCard, row.obtainedAt, urlMap.get(Number(row.sentenceCard.imageFileId)) ?? null),
     );
   }
 
@@ -336,15 +333,12 @@ export class SentenceCardService {
         take: MISSING_CARD_LIMIT,
       }),
     ]);
-    // 批量取图片 URL，避免 N+1（与 listMine 同一套路）
-    const ids = [...new Set(rows.map((row) => row.imageFileId).filter((id) => id > 0n))];
-    const files = ids.length
-      ? await this.prisma.file.findMany({ where: { id: { in: ids } }, select: { id: true, fileUrl: true } })
-      : [];
-    const urlMap = new Map(files.map((file) => [String(file.id), file.fileUrl]));
+    // 批量取图片 URL（与 listMine 同一套路；走缓存，避免每次进「我的句签」都查库）
+    const ids = [...new Set(rows.map((row) => Number(row.imageFileId)).filter((id) => id > 0))];
+    const urlMap = await this.fileService.findUrlsByIds(ids);
     return {
       total,
-      list: rows.map((row) => this.toView(row, null, urlMap.get(String(row.imageFileId)) ?? null)),
+      list: rows.map((row) => this.toView(row, null, urlMap.get(Number(row.imageFileId)) ?? null)),
     };
   }
 
@@ -393,8 +387,8 @@ export class SentenceCardService {
     if (fileId <= 0n) {
       return null;
     }
-    const file = await this.fileService.findById(Number(fileId));
-    return file?.fileUrl ?? null;
+    const file = await this.fileService.findUrlById(Number(fileId));
+    return file ?? null;
   }
 
   /** 本地时区的今天（YYYY-MM-DD）。 */

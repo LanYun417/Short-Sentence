@@ -137,25 +137,26 @@ export class HttpAccessLoggerMiddleware implements NestMiddleware {
       // 先脱敏再截断：`?token=` 这类鉴权参数绝不能明文进日志
       const url = maskUrl(originalUrl).slice(0, 1024);
 
-      const record = {
-        time: new Date(),
-        method: req.method.toUpperCase(),
-        url,
-        statusCode: res.statusCode,
-        duration,
-        ip: ip || null,
-        userAgent: userAgent.slice(0, 500) || null,
-        userId: authReq.user?.userId ?? 0,
-        username: authReq.user?.username ?? null,
-        deptId: authReq.user?.deptId ?? 0,
-        deptName: authReq.user?.deptName ?? null,
-        query: mask(req.query) as Prisma.InputJsonValue,
-        reqBody: safeSerialize(req.body),
-        resBody: serializeResponse(responseBody),
-      };
-
-      // 归属地解析为异步：先解析再落库，解析失败不影响访问日志写入
+      // 归属地解析为异步：把「日志脱敏 / 序列化 / 落库」全部放进 then，
+      // finish 回调只保留取字段，避免阻塞事件循环拖慢后续请求。
       void this.ipRegion.locate(ip).then((location) => {
+        const record = {
+          time: new Date(),
+          method: req.method.toUpperCase(),
+          url,
+          statusCode: res.statusCode,
+          duration,
+          ip: ip || null,
+          userAgent: userAgent.slice(0, 500) || null,
+          userId: authReq.user?.userId ?? 0,
+          username: authReq.user?.username ?? null,
+          deptId: authReq.user?.deptId ?? 0,
+          deptName: authReq.user?.deptName ?? null,
+          query: mask(req.query) as Prisma.InputJsonValue,
+          reqBody: safeSerialize(req.body),
+          resBody: serializeResponse(responseBody),
+        };
+
         // 1) 写文件（留痕）
         this.fileLogger.access({
           method: record.method,

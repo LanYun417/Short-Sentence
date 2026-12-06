@@ -511,13 +511,12 @@ export class QuestionsService {
     /** 内部递归用：已判定缺图、本轮要排除的题 id（外部不要传）。 */
     missingImageExcludes: number[] = [],
   ): Promise<NextQuestion> {
-    const recentIds = [
-      ...(await this.recentSentenceIds(userId, config.sentence.antiRepeatWindow)),
-      ...missingImageExcludes,
-    ];
-    // 「累计答对」降权：答对越多，随机抽中概率越低（不再硬禁抽——
-    // 毕业题靠拉长的复习间隔自然淡出，到期仍会出现，符合间隔重复）。
-    const mastery = await this.groupMastery(userId);
+    // 防重窗口与答对权重互不依赖：并行取，抽题少一次串行往返
+    const [recentRaw, mastery] = await Promise.all([
+      this.recentSentenceIds(userId, config.sentence.antiRepeatWindow),
+      this.groupMastery(userId),
+    ]);
+    const recentIds = [...recentRaw, ...missingImageExcludes];
 
     // 节日题库：专门刷题——只在该节日当前（未退场）的题库里抽
     const festivalName = festival?.trim();
@@ -646,20 +645,8 @@ export class QuestionsService {
     source: 'review' | 'new' | undefined,
     excludes: number[],
   ): Promise<NextQuestion> {
-    // 先拿到 imageFileId（buildNextQuestion 里也要查，这里复用同一条查询的思路）
-    const row = await this.prisma.sentence.findUnique({
-      where: { id: BigInt(sentenceId) },
-      select: { imageFileId: true },
-    });
-    const imageOk = row && row.imageFileId > 0n ? await this.fileService.existsOnDisk(Number(row.imageFileId)) : false;
-    if (!imageOk && excludes.length < 8) {
-      return this.next(userId, difficulty, festival, categoryId, source, [...excludes, sentenceId]);
-    }
-    return this.buildNextQuestion(userId, sentenceId, pickedSource);
-  }
-
-  /** 题目 id → 下一张卡（含今日进度与拼词词块）。 */
-  private async buildNextQuestion(userId: number, sentenceId: number, source: 'new' | 'review'): Promise<NextQuestion> {
+    // 一次把组卡需要的字段取全：此前 buildChecked 先取 imageFileId、buildNextQuestion 再查整行，
+    // 同一张题要查两次，抽题接口恒定多一次往返。
     const sentence = await this.prisma.sentence.findUnique({
       where: { id: BigInt(sentenceId) },
       select: {
@@ -677,17 +664,28 @@ export class QuestionsService {
       throw AppException.notFound('题目不存在');
     }
 
-    const today = await this.checkinService.getToday(userId);
+    const imageFileId = Number(sentence.imageFileId);
+    const imageOk = imageFileId > 0 ? await this.fileService.existsOnDisk(imageFileId) : false;
+    if (!imageOk && excludes.length < 8) {
+      return this.next(userId, difficulty, festival, categoryId, source, [...excludes, sentenceId]);
+    }
+
+    // 今日进度与配图 URL 彼此无依赖：并发拿，别再串行两次往返
+    const [today, imageUrl] = await Promise.all([
+      this.checkinService.getToday(userId),
+      imageFileId > 0 ? this.resolveImageUrl(imageFileId) : Promise.resolve(null),
+    ]);
+
     return {
       sentenceId: Number(sentence.id),
       translationZh: sentence.translationZh,
-      imageUrl: sentence.imageFileId > 0n ? await this.resolveImageUrl(Number(sentence.imageFileId)) : null,
+      imageUrl,
       categoryName: sentence.category?.name ?? null,
       festivalName: sentence.festivalName,
       difficulty: sentence.difficulty,
       todayDone: today?.doneCount ?? 0,
       todayGoal: config.sentence.dailyGoal,
-      source,
+      source: pickedSource,
       ttsText: sentence.sentenceEn,
       words: shuffleWords(sentence.sentenceEn),
       wordMeanings: this.parseWordMeanings(sentence.wordMeanings),
@@ -881,8 +879,10 @@ export class QuestionsService {
     // 注意「答错」的 nextReviewAt 恒为 now（当天立即复现，见下），所以错题回路不受影响。
     const due = !last || !last.nextReviewAt || last.nextReviewAt.getTime() <= Date.now();
     if (!due) {
-      const repeatedFavorite = await this.isFavorited(userId, sentence.id);
-      const repeatedToday = await this.checkinService.getToday(userId);
+      const [repeatedFavorite, repeatedToday] = await Promise.all([
+        this.isFavorited(userId, sentence.id),
+        this.checkinService.getToday(userId),
+      ]);
       return {
         sentenceId: Number(sentence.id),
         isCorrect,
@@ -940,24 +940,24 @@ export class QuestionsService {
       },
       select: { id: true },
     });
-    await this.checkinService.recordAnswer(userId);
-    // 情景闯关进度：答对才推进。进度单独落库（答题记录只留 30 天，派生会让关卡倒退）；
-    // 这一笔是附加统计，写失败不该让用户看到「提交失败」，故旁路吞掉只记日志。
-    await this.stage
-      .recordAnswer(userId, Number(sentence.categoryId), sentence.category.name, isCorrect)
-      .catch((error: unknown) => {
-        this.logger.warn(`情景闯关进度写入失败（不影响答题）：${String(error)}`);
-      });
-
     // 微游戏化：按作答质量与模式发 XP（服务端权威 + event_key 幂等），并尝试解锁成就
     // 模式只决定用哪组规则，经验值恒由服务端算——拼词约为默写六成，盲听按默写标准
     const rule = XP_EVENT[dto.mode ?? 'input'];
     const eventType: keyof typeof XP_RULES = isCorrect ? (last ? rule.review : rule.first) : rule.wrong;
-    // 返回值给客户端做「+N XP」的即时反馈：幂等命中（重复提交）时为 0，不虚报
-    const xpAwarded = await this.gamify.awardXp(userId, eventType, `answer:${record.id}`, XP_RULES[eventType]);
-
-    const favorited = await this.isFavorited(userId, sentence.id);
-    const today = await this.checkinService.getToday(userId);
+    // 打卡 / 闯关 / 发经验 / 收藏态彼此无依赖，并发写把三次串行往返压成一次并行
+    // 注意第二个空位：闯关进度返回 void 且返回值用不上，必须跳过，否则 XP 布尔值会错位
+    const [today, , xpAwarded, favorited] = await Promise.all([
+      this.checkinService.recordAnswer(userId),
+      // 情景闯关进度：答对才推进。进度单独落库（答题记录只留 30 天，派生会让关卡倒退）；
+      // 这一笔是附加统计，写失败不该让用户看到「提交失败」，故旁路吞掉只记日志。
+      this.stage
+        .recordAnswer(userId, Number(sentence.categoryId), sentence.category.name, isCorrect)
+        .catch((error: unknown) => {
+          this.logger.warn(`情景闯关进度写入失败（不影响答题）：${String(error)}`);
+        }),
+      this.gamify.awardXp(userId, eventType, `answer:${record.id}`, XP_RULES[eventType]),
+      this.isFavorited(userId, sentence.id),
+    ]);
 
     // 完成每日目标额外奖励（按日期幂等，一天一次）
     let goalBonus = 0;

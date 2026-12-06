@@ -101,8 +101,13 @@ export class CheckinService {
     }));
   }
 
-  /** 记录一次作答（upsert 今日打卡行；streak 在「当天首次作答」时结算）。 */
-  async recordAnswer(userId: number): Promise<void> {
+  /**
+   * 记录一次作答（upsert 今日打卡行；streak 在「当天首次作答」时结算）。
+   *
+   * 返回结算后的今日进度：答题接口直接用它渲染「今日进度 / 目标完成态」，
+   * 不需要再补一次 `getToday` 查询（那是同一行的二次读）。
+   */
+  async recordAnswer(userId: number): Promise<TodayCheckin> {
     const date = this.today();
     const goal = config.sentence.dailyGoal;
     const existing = await this.prisma.userCheckin.findUnique({
@@ -112,58 +117,64 @@ export class CheckinService {
     // 只在「恰好越过当日目标线」那一刻结算小队，避免每次答题都查队伍表
     let justCompleted: boolean;
     if (existing) {
-      await this.prisma.userCheckin.update({
+      const updated = await this.prisma.userCheckin.update({
         where: { id: existing.id },
         data: { doneCount: existing.doneCount + 1 },
+        select: { doneCount: true, goalCount: true, streak: true },
       });
       justCompleted = existing.doneCount < existing.goalCount && existing.doneCount + 1 >= existing.goalCount;
-    } else {
-      // 当天首次作答：streak = 昨天有打卡 ? 昨天 streak + 1 : 1
-      const yesterday = await this.prisma.userCheckin.findUnique({
-        where: { userId_checkinDate: { userId: BigInt(userId), checkinDate: this.shiftDate(date, -1) } },
-        select: { streak: true },
-      });
-      await this.prisma.userCheckin.create({
-        data: {
-          userId: BigInt(userId),
-          checkinDate: date,
-          doneCount: 1,
-          goalCount: goal,
-          streak: yesterday ? yesterday.streak + 1 : 1,
-        },
-      });
-      justCompleted = 1 >= goal;
+      if (justCompleted) {
+        // 组队是增强能力：结算异常不得影响打卡主流程
+        try {
+          await this.team.onMemberProgress(userId);
+        } catch {
+          // 静默降级（小队状态可在下次查看时自行校准）
+        }
+      }
+      return {
+        date,
+        doneCount: updated.doneCount,
+        goalCount: updated.goalCount,
+        streak: updated.streak,
+        completed: updated.doneCount >= updated.goalCount,
+      };
     }
-
+    // 当天首次作答：streak = 昨天有打卡 ? 昨天 streak + 1 : 1
+    const yesterday = await this.prisma.userCheckin.findUnique({
+      where: { userId_checkinDate: { userId: BigInt(userId), checkinDate: this.shiftDate(date, -1) } },
+      select: { streak: true },
+    });
+    const created = await this.prisma.userCheckin.create({
+      data: {
+        userId: BigInt(userId),
+        checkinDate: date,
+        doneCount: 1,
+        goalCount: goal,
+        streak: yesterday ? yesterday.streak + 1 : 1,
+      },
+      select: { doneCount: true, goalCount: true, streak: true },
+    });
+    justCompleted = 1 >= goal;
     if (justCompleted) {
-      // 组队是增强能力：结算异常不得影响打卡主流程
       try {
         await this.team.onMemberProgress(userId);
       } catch {
         // 静默降级（小队状态可在下次查看时自行校准）
       }
     }
+    return {
+      date,
+      doneCount: created.doneCount,
+      goalCount: created.goalCount,
+      streak: created.streak,
+      completed: created.doneCount >= created.goalCount,
+    };
   }
 
   /** 打卡（幂等；返回 streak）。 */
   async checkin(userId: number): Promise<TodayCheckin> {
-    const date = this.today();
-    await this.recordAnswer(userId);
-    const row = await this.prisma.userCheckin.findUnique({
-      where: { userId_checkinDate: { userId: BigInt(userId), checkinDate: date } },
-      select: { doneCount: true, goalCount: true, streak: true },
-    });
-    if (!row) {
-      // recordAnswer 刚写入，理论上必然存在；防御性兜底
-      return { date, doneCount: 0, goalCount: config.sentence.dailyGoal, streak: 1, completed: false };
-    }
-    return {
-      date,
-      doneCount: row.doneCount,
-      goalCount: row.goalCount,
-      streak: row.streak,
-      completed: row.doneCount >= row.goalCount,
-    };
+    // recordAnswer 已返回结算后的今日进度，不再补查一次
+    return this.recordAnswer(userId);
   }
 
   /** 本地时区的今天（YYYY-MM-DD）。 */
