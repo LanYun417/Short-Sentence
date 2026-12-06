@@ -103,7 +103,8 @@ Dio createDio(AuthStorage storage) {
         }
 
         // 2) 令牌过期：尝试刷新后重放（仅一次）
-        if (response.statusCode == 401 && !_isRefreshCall(error.requestOptions.path)) {
+        if (response.statusCode == 401 &&
+            !_isRefreshCall(error.requestOptions.path)) {
           final newToken = await _refreshOnce(storage);
           if (newToken != null) {
             try {
@@ -119,12 +120,32 @@ Dio createDio(AuthStorage storage) {
           _onUnauthorized?.call();
         }
 
+        _attachRetryAfterHint(response);
         handler.next(error);
       },
     ),
   );
 
   return dio;
+}
+
+/// 429 时把 `Retry-After` 拼进服务端 message，让所有 API 的 UI 提示都能带上等待秒数。
+void _attachRetryAfterHint(Response<dynamic>? response) {
+  if (response == null || response.statusCode != 429) {
+    return;
+  }
+  final data = response.data;
+  if (data is! Map<String, dynamic>) {
+    return;
+  }
+  final rawMessage = data['message'];
+  final message = rawMessage is String && rawMessage.trim().isNotEmpty
+      ? rawMessage
+      : '请求过于频繁';
+  data['message'] = withRetryAfterHint(
+    message,
+    response.headers.value('retry-after'),
+  );
 }
 
 /// 是否正在调刷新接口（避免刷新本身的 401 又触发刷新 → 死循环）。

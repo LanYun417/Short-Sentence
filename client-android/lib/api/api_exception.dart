@@ -12,7 +12,11 @@ import 'package:dio/dio.dart' show DioExceptionType;
 
 /// 接口异常（含可直接展示给用户的中文 message）。
 class ApiException implements Exception {
-  const ApiException({required this.message, this.code = 0, this.statusCode = 0});
+  const ApiException({
+    required this.message,
+    this.code = 0,
+    this.statusCode = 0,
+  });
 
   /// 从后端响应体构造。
   ///
@@ -34,7 +38,11 @@ class ApiException implements Exception {
       }
     }
 
-    return ApiException(message: message, code: code, statusCode: statusCode ?? 0);
+    return ApiException(
+      message: message,
+      code: code,
+      statusCode: statusCode ?? 0,
+    );
   }
 
   /// 网络层异常归一（超时 / 断网 / 连接失败）。
@@ -54,7 +62,9 @@ class ApiException implements Exception {
       return const ApiException(message: '网络超时，请检查连接后重试', statusCode: -1);
     }
     // 证书/握手失败：多数是系统时间不准或代理/防火墙劫持，提示方向完全不同
-    final isTls = error is HandshakeException || error.toString().contains('HandshakeException');
+    final isTls =
+        error is HandshakeException ||
+        error.toString().contains('HandshakeException');
     if (isTls) {
       return const ApiException(message: '安全连接失败，请检查系统时间或网络环境', statusCode: -1);
     }
@@ -78,4 +88,28 @@ class ApiException implements Exception {
 
   @override
   String toString() => 'ApiException($statusCode/$code): $message';
+}
+
+/// 解析 `Retry-After` 秒数（只支持秒数形式；HTTP-date 本项目用不到）。
+int? parseRetryAfterSeconds(String? raw) {
+  if (raw == null || raw.trim().isEmpty) {
+    return null;
+  }
+  final seconds = int.tryParse(raw.trim());
+  if (seconds == null || seconds < 0) {
+    return null;
+  }
+  return seconds;
+}
+
+/// 把「请 N 秒后重试」拼接到服务端文案后；已经有等待提示则不重复拼。
+String withRetryAfterHint(String message, String? retryAfterRaw) {
+  final seconds = parseRetryAfterSeconds(retryAfterRaw);
+  if (seconds == null || seconds <= 0) {
+    return message;
+  }
+  if (message.contains('秒后重试')) {
+    return message;
+  }
+  return '$message，请 $seconds 秒后重试';
 }

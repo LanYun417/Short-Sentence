@@ -264,7 +264,8 @@ onMounted(() => {
       </template>
     </SearchForm>
 
-    <el-card shadow="never" class="table-page__card">
+    <TableSkeleton v-if="loading && list.length === 0" :rows="8" :actions="3" />
+    <el-card v-else shadow="never" class="table-page__card">
       <div class="table-page__toolbar flex flex-wrap items-center justify-between gap-y-2 mb-3">
         <span class="text-[15px] font-semibold text-ink">HTTP 访问日志</span>
         <div class="flex flex-wrap items-center gap-2">
@@ -373,6 +374,7 @@ onMounted(() => {
       </div>
 
       <Pagination
+        v-if="!(loading && list.length === 0)"
         v-model:current-page="query.page"
         v-model:page-size="query.pageSize"
         class="table-page__pagination"

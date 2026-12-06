@@ -16,10 +16,14 @@ export class ApiError extends Error {
   /** 业务码；网络层失败为 -1 */
   code: number;
 
-  constructor(message: string, code: number) {
+  /** 服务端要求等待的秒数（来自 Retry-After；无则为 null） */
+  retryAfter: number | null;
+
+  constructor(message: string, code: number, retryAfter: number | null = null) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -41,6 +45,28 @@ export interface RequestOptions {
 interface RawResponse {
   statusCode: number;
   body: unknown;
+  headers: Record<string, string>;
+}
+
+/** 解析响应头里的 Retry-After 秒数（只支持秒数形式）。 */
+function parseRetryAfter(headers: Record<string, string> | undefined): number | null {
+  if (!headers) {
+    return null;
+  }
+  const raw = Object.keys(headers).find((key) => key.toLowerCase() === 'retry-after');
+  if (!raw) {
+    return null;
+  }
+  const seconds = Number(headers[raw]);
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds) : null;
+}
+
+/** 把等待秒数拼接到文案后，避免重复。 */
+function withRetryHint(message: string, retryAfter: number | null): string {
+  if (!retryAfter || retryAfter <= 0 || message.includes('秒后重试')) {
+    return message;
+  }
+  return `${message}，请 ${retryAfter} 秒后重试`;
 }
 
 /** 是否正在刷新（单飞：并发 401 只刷一次）。 */
@@ -107,7 +133,7 @@ function send(url: string, options: RequestOptions, token: string): Promise<RawR
       data: options.data ?? {},
       header,
       timeout: 20000,
-      success: (res) => resolve({ statusCode: res.statusCode, body: res.data }),
+      success: (res) => resolve({ statusCode: res.statusCode, body: res.data, headers: res.header ?? {} }),
       fail: (err) => reject(new ApiError(err.errMsg || '网络异常，请检查网络后重试', -1)),
     });
   });
@@ -147,14 +173,17 @@ export async function request<T>(url: string, options: RequestOptions = {}): Pro
     if (body.code === 401) {
       handleAuthFailure();
     }
-    throw new ApiError(body.message || '请求失败', body.code);
+    const retryAfter = parseRetryAfter(res.headers);
+    throw new ApiError(withRetryHint(body.message || '请求失败', retryAfter), body.code, retryAfter);
   }
 
   // 非信封（导出等裸响应）：2xx 直接返回原始体
   if (res.statusCode >= 200 && res.statusCode < 300) {
     return body as T;
   }
-  throw new ApiError(`请求失败（${res.statusCode}）`, res.statusCode);
+  const retryAfter = parseRetryAfter(res.headers);
+  const fallback = retryAfter ? `请求过于频繁，请 ${retryAfter} 秒后重试` : `请求失败（${res.statusCode}）`;
+  throw new ApiError(withRetryHint(fallback, retryAfter), res.statusCode, retryAfter);
 }
 
 /**

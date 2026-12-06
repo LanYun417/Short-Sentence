@@ -28,10 +28,8 @@ class QuizStats {
 
   double get accuracy => done == 0 ? 0 : correct / done;
 
-  QuizStats copyWith({int? done, int? correct}) => QuizStats(
-        done: done ?? this.done,
-        correct: correct ?? this.correct,
-      );
+  QuizStats copyWith({int? done, int? correct}) =>
+      QuizStats(done: done ?? this.done, correct: correct ?? this.correct);
 }
 
 /// 刷题状态。
@@ -49,6 +47,7 @@ class QuizState {
     this.festival,
     this.festivals = const <FestivalBank>[],
     this.category,
+    this.source,
   });
 
   /// 当前题目（null = 尚未抽到）
@@ -88,9 +87,15 @@ class QuizState {
   /// 当前选择的场景题库 id（null = 不限场景；与节日互斥，同时只锁一个范围）
   final int? category;
 
+  /// 抽题来源：review 只抽到期复习题；null = 日常混抽。
+  ///
+  /// 预取下一题时要带上它，否则复习模式下会错抽新题。
+  final String? source;
+
   bool get isAnswered => phase == QuizPhase.answered;
 
-  bool get isBusy => phase == QuizPhase.loading || phase == QuizPhase.submitting;
+  bool get isBusy =>
+      phase == QuizPhase.loading || phase == QuizPhase.submitting;
 
   /// 本题是否已是收藏态（判分后由服务端告知）。
   bool get favorited => result?.favorited ?? false;
@@ -113,6 +118,8 @@ class QuizState {
     List<FestivalBank>? festivals,
     int? category,
     bool clearCategory = false,
+    String? source,
+    bool clearSource = false,
   }) {
     return QuizState(
       question: clearQuestion ? null : (question ?? this.question),
@@ -129,6 +136,7 @@ class QuizState {
       festival: clearFestival ? null : (festival ?? this.festival),
       festivals: festivals ?? this.festivals,
       category: clearCategory ? null : (category ?? this.category),
+      source: clearSource ? null : (source ?? this.source),
     );
   }
 }
@@ -158,6 +166,17 @@ class QuizController extends Notifier<QuizState> {
 
   QuestionsApi get _api => ref.read(questionsApiProvider);
 
+  /// 已预取的下一题（翻牌后后台抽好，点「下一题」直接出卡）。
+  Question? _prefetched;
+
+  /// 是否正在预取（避免用户快速点下一题时并发抽两次）。
+  bool _prefetching = false;
+
+  /// 丢弃预取：范围 / 难度变了，旧题不能再用。
+  void _clearPrefetch() {
+    _prefetched = null;
+  }
+
   /// 切换作答模式：只改本地偏好，**不重抽题**。
   /// 词块由服务端随题恒定下发，切换后沿用当前题即可（与 Web 端一致）。
   void setMode(AnswerMode mode) {
@@ -179,17 +198,26 @@ class QuizController extends Notifier<QuizState> {
       error: null,
       // 已答过题才需要保持背面；首次抽题走骨架屏
       loadingNext: state.phase == QuizPhase.answered,
+      source: source,
+      clearSource: source == null,
     );
+    // 翻牌后预取过就直接用；预取失败或没有预取时才真正发请求
+    final prefetched = _prefetched;
+    _prefetched = null;
     try {
-      final question = await _api.next(
-        NextQuestionQuery(
-          // 纯复习/纯新题不给难度：难度只作用于新题，复习题必须按间隔排期走
-          difficulty: source == null ? difficulty ?? state.difficulty : null,
-          festival: state.festival,
-          categoryId: state.category,
-          source: source,
-        ),
-      );
+      final question =
+          prefetched ??
+          await _api.next(
+            NextQuestionQuery(
+              // 纯复习/纯新题不给难度：难度只作用于新题，复习题必须按间隔排期走
+              difficulty: source == null
+                  ? difficulty ?? state.difficulty
+                  : null,
+              festival: state.festival,
+              categoryId: state.category,
+              source: source,
+            ),
+          );
       state = state.copyWith(
         question: question,
         phase: QuizPhase.answering,
@@ -215,7 +243,10 @@ class QuizController extends Notifier<QuizState> {
   /// 复习要成串才有效果——从「N 张到期」点进来的用户期待一路都是到期题，
   /// 混入新题会把间隔重复的安排冲散（刷两张就散，等于没复习）。
   /// 后端抽不到到期题时返回 404，文案由页面按错误类型展示。
-  Future<void> startReview() => loadNext(source: 'review');
+  Future<void> startReview() {
+    _clearPrefetch();
+    return loadNext(source: 'review');
+  }
 
   /// 切换难度（立刻按新难度抽题；只影响新题）。
   Future<void> setDifficulty(int value) async {
@@ -225,6 +256,7 @@ class QuizController extends Notifier<QuizState> {
     }
     // 同样不清 result（见 [loadNext]：保留 todayDone，避免计数回落）。
     state = state.copyWith(difficulty: next, error: null);
+    _clearPrefetch();
     await loadNext();
   }
 
@@ -249,6 +281,7 @@ class QuizController extends Notifier<QuizState> {
       clearCategory: true,
       error: null,
     );
+    _clearPrefetch();
     await loadNext();
   }
 
@@ -257,7 +290,13 @@ class QuizController extends Notifier<QuizState> {
     if (state.category == id) {
       return;
     }
-    state = state.copyWith(category: id, clearCategory: id == null, clearFestival: true, error: null);
+    state = state.copyWith(
+      category: id,
+      clearCategory: id == null,
+      clearFestival: true,
+      error: null,
+    );
+    _clearPrefetch();
     await loadNext();
   }
 
@@ -266,7 +305,12 @@ class QuizController extends Notifier<QuizState> {
     if (state.festival == null && state.category == null) {
       return;
     }
-    state = state.copyWith(clearFestival: true, clearCategory: true, error: null);
+    state = state.copyWith(
+      clearFestival: true,
+      clearCategory: true,
+      error: null,
+    );
+    _clearPrefetch();
     await loadNext();
   }
 
@@ -281,7 +325,11 @@ class QuizController extends Notifier<QuizState> {
     if (question == null || state.isBusy) {
       return;
     }
-    state = state.copyWith(phase: QuizPhase.submitting, clearError: true, error: null);
+    state = state.copyWith(
+      phase: QuizPhase.submitting,
+      clearError: true,
+      error: null,
+    );
 
     final elapsedMs = state.startedAt == null
         ? null
@@ -303,9 +351,14 @@ class QuizController extends Notifier<QuizState> {
         ),
         clearError: true,
       );
+      // 结果展示期间预取下一题：点「下一题」直接出卡，不打断当前结果
+      unawaited(_prefetchNext());
     } catch (error) {
       // 提交失败：留在作答态让用户重试，不要把题目弄丢
-      state = state.copyWith(phase: QuizPhase.answering, error: _message(error));
+      state = state.copyWith(
+        phase: QuizPhase.answering,
+        error: _message(error),
+      );
     }
   }
 
@@ -321,6 +374,36 @@ class QuizController extends Notifier<QuizState> {
       state = state.copyWith(result: result.copyWith(favorited: favorited));
     } catch (error) {
       state = state.copyWith(error: _message(error));
+    }
+  }
+
+  /// 预取下一题（失败静默；用户点下一题时仍走正常抽题）。
+  ///
+  /// 只覆盖「当前范围」：source 为 review 时也按复习抽，不会把复习串打散。
+  Future<void> _prefetchNext() async {
+    final current = state.question;
+    if (current == null || _prefetched != null || _prefetching) {
+      return;
+    }
+    _prefetching = true;
+    try {
+      final question = await _api.next(
+        NextQuestionQuery(
+          difficulty: state.source == null ? state.difficulty : null,
+          festival: state.festival,
+          categoryId: state.category,
+          source: state.source,
+        ),
+      );
+      // 用户可能已经切范围/换题，只有仍停在提交那一题时才收下
+      if (state.question?.sentenceId == current.sentenceId &&
+          _prefetched == null) {
+        _prefetched = question;
+      }
+    } catch (_) {
+      // 预取失败忽略
+    } finally {
+      _prefetching = false;
     }
   }
 

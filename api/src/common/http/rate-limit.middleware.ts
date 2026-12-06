@@ -41,7 +41,7 @@ const SKIP_PATTERNS: RegExp[] = [/^\/api\/health\//, /^\/api\/?$/];
  * `ipMax` 挡「一个 IP 到处试」，`userMax` 挡「一个账号猛刷」。
  * 公开接口（未登录）没有用户维度，只吃 `ipMax`。
  */
-interface ScopeLimit {
+export interface ScopeLimit {
   /** 路径匹配 */
   pattern: RegExp;
   /** 单 IP / 单窗口上限 */
@@ -55,6 +55,10 @@ const SCOPE_LIMITS: ScopeLimit[] = [
   { pattern: /^\/api\/auth\/login/, ipMax: 20, userMax: 20 },
   // 验证码：每次进登录页都会取一次，留足余量即可；它也是「写 Redis」的接口，不能放开
   { pattern: /^\/api\/auth\/captcha/, ipMax: 30, userMax: 30 },
+  // 客户端邮箱/密码/验证码/微信登录：账号锁定只挡单账号，这里补 IP 维度，防「多账号分布式爆破」
+  { pattern: /^\/api\/client\/auth\/(login|code-login|wechat)/, ipMax: 15, userMax: 15 },
+  // 客户端发送邮箱验证码：写 Redis + 发信成本，按邮箱/用途节流外再限 IP
+  { pattern: /^\/api\/client\/auth\/email-code/, ipMax: 5, userMax: 5 },
   // 客户端注册：会落一行用户表，属于「制造资源」的接口，必须比登录更严
   { pattern: /^\/api\/client\/auth\/register/, ipMax: 10, userMax: 10 },
   // 客户端验证码
@@ -113,6 +117,11 @@ export function extractRateLimitIdentity(req: Request): string | null {
   }
 }
 
+/** 按路径解析命中的限流档位（纯函数，便于单测；顺序即优先级）。 */
+export function resolveScopeLimit(path: string): ScopeLimit | undefined {
+  return SCOPE_LIMITS.find((item) => item.pattern.test(path));
+}
+
 @Injectable()
 export class RateLimitMiddleware implements NestMiddleware {
   private readonly logger = new Logger(RateLimitMiddleware.name);
@@ -133,7 +142,7 @@ export class RateLimitMiddleware implements NestMiddleware {
       return;
     }
 
-    const scope = SCOPE_LIMITS.find((item) => item.pattern.test(path));
+    const scope = resolveScopeLimit(path);
     const ipMax = scope?.ipMax ?? config.rateLimit.max;
     const windowMs = config.rateLimit.windowMs;
     const windowIndex = Math.floor(Date.now() / windowMs);

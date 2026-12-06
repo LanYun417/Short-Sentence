@@ -7,16 +7,21 @@
  * - 401 先尝试刷新一次并重放原请求；刷新失败清态并跳登录（带 redirect）。
  */
 import type { ApiEnvelope } from '~/types';
+import { parseRetryAfter } from '~/utils/retry-after';
 import { clearTokenCookie, setTokenCookie } from '~/utils/auth-cookie';
 
 /** 业务错误（携带服务端 code/message）。 */
 export class ApiError extends Error {
   code: number;
 
-  constructor(message: string, code: number) {
+  /** 服务端要求等待的秒数（来自 Retry-After；无则为 null）。 */
+  retryAfter: number | null;
+
+  constructor(message: string, code: number, retryAfter: number | null = null) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 }
 
@@ -182,7 +187,13 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
       throw error;
     }
     // $fetch 的 HTTP 层错误（网络异常 / 5xx）：解析响应体拿业务码
-    const fetchError = error as { response?: { status?: number; _data?: ApiEnvelope<unknown> } };
+    const fetchError = error as {
+      response?: {
+        status?: number;
+        _data?: ApiEnvelope<unknown>;
+        headers?: { get?: (name: string) => string | null };
+      };
+    };
     if (fetchError.response?.status === 401) {
       const token = await refreshOnce();
       if (token) {
@@ -200,7 +211,13 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
     if (options.silent) {
       return null as T;
     }
-    const message = fetchError.response?._data?.message ?? '网络异常，请稍后重试';
-    throw new ApiError(message, fetchError.response?.status ?? 0);
+    const retryAfter = parseRetryAfter(fetchError.response?.headers?.get?.('retry-after'));
+    let message = fetchError.response?._data?.message ?? '';
+    if (!message) {
+      message = retryAfter ? `请求过于频繁，请 ${retryAfter} 秒后重试` : '网络异常，请稍后重试';
+    } else if (retryAfter && !message.includes('秒后重试')) {
+      message = `${message}，请 ${retryAfter} 秒后重试`;
+    }
+    throw new ApiError(message, fetchError.response?.status ?? 0, retryAfter);
   }
 }
