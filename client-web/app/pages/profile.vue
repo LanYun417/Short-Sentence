@@ -563,7 +563,7 @@ async function onExportData(): Promise<void> {
             </div>
 
             <!-- 今日 AI 剩余：与「功能 → AI 拓展」同源额度，首屏 SSR 直出真实数字；
-                 点进去用 AI（造句/词根/私教点评都从这里扣）。用完时转琥珀色提示次日 0 点恢复 -->
+                 点进去用 AI（造句/词根都从这里扣）。用完时转琥珀色提示次日 0 点恢复 -->
             <NuxtLink
               v-if="aiQuota"
               to="/features?tab=ai"

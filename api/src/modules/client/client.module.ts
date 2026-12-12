@@ -38,8 +38,6 @@ import { CheckinAdminController } from './checkin/checkin-admin.controller.js';
 import { SiteController } from './site/site.controller.js';
 import { TeamController } from './team/team.controller.js';
 import { TeamService } from './team/team.service.js';
-import { ClientCoachController } from './ai/coach.controller.js';
-import { ClientCoachService } from './ai/coach.service.js';
 import { StageController } from './stage/stage.controller.js';
 import { StageAdminController } from './stage/stage-admin.controller.js';
 import { StageService } from './stage/stage.service.js';
@@ -83,8 +81,6 @@ import { TeamAdminController } from './team/team-admin.controller.js';
     SiteController,
     // 弱连接学习小队（自动匹配 / 组队打卡）
     TeamController,
-    // AI 私教（薄弱点画像 / 可选 AI 点评，独立 controller 不碰 SSE 端点）
-    ClientCoachController,
     // 情景闯关（关卡 = 场景；进度与通关奖励）——含后台管理控制器 /api/stages
     StageController,
     StageAdminController,
@@ -116,7 +112,6 @@ import { TeamAdminController } from './team/team-admin.controller.js';
     LeaderboardService,
     // 组队结算由 CheckinService 在「今日刚达成目标」时调用，故必须在此登记
     TeamService,
-    ClientCoachService,
     // 情景闯关：进度由 QuestionsService 在答题链路写入，故必须在此登记
     StageService,
     // 接龙：客户端与后台审核共用同一份内容校验规则，故意只放一个 service

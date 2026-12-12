@@ -1,13 +1,11 @@
 /**
- * 学习增值能力：题库、每日 Boss、音标、词根、周报、AI 私教。
+ * 学习增值能力：题库、每日 Boss、音标、词根、周报。
  */
 import { request } from '../utils/request';
 import type {
   BossAnswerResult,
   BossToday,
   CategoryBank,
-  CoachAdvice,
-  CoachProfile,
   FestivalBank,
   IpaLearnedResult,
   IpaPhonemeGroup,
@@ -99,18 +97,6 @@ export function fetchReviewPlan(): Promise<ReviewPlan> {
 /** 弱点词根：近 30 天错题按词归类。 */
 export function fetchWeakness(): Promise<WeaknessReport> {
   return request<WeaknessReport>('/client/questions/weakness', { data: { limit: 30 } });
-}
-
-/* ------------------------------ AI 私教 ------------------------------ */
-
-/** 薄弱点画像 + 今日计划（纯计算，始终可用）。 */
-export function fetchCoachProfile(): Promise<CoachProfile> {
-  return request<CoachProfile>('/client/ai/coach/profile');
-}
-
-/** 私教点评（AI 不可用时自动降级为规则文案，始终 200）。 */
-export function requestCoachAdvice(): Promise<CoachAdvice> {
-  return request<CoachAdvice>('/client/ai/coach/advice', { method: 'POST' });
 }
 
 /** 今日 AI 额度。 */

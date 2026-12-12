@@ -631,45 +631,6 @@ export interface TeamMessage {
   createdAt: string;
 }
 
-/* ------------------------------ AI 私教 ------------------------------ */
-
-/** 单个场景的掌握度。 */
-export interface CoachCategory {
-  categoryId: number;
-  name: string;
-  total: number;
-  correct: number;
-  accuracy: number;
-}
-
-/** 反复答错的题（只给中文题干）。 */
-export interface CoachToughSentence {
-  sentenceId: number;
-  translationZh: string;
-  wrongCount: number;
-}
-
-/** 薄弱点画像 + 今日复习计划（纯计算，始终可用）。 */
-export interface CoachProfile {
-  totalAnswers: number;
-  correctAnswers: number;
-  accuracy: number;
-  todayAnswers: number;
-  dueToday: number;
-  streak: number;
-  weakCategories: CoachCategory[];
-  toughSentences: CoachToughSentence[];
-  plan: string[];
-  focus: string;
-  aiAvailable: boolean;
-}
-
-/** 私教点评（source=rule 表示降级文案）。 */
-export interface CoachAdvice {
-  text: string;
-  source: 'ai' | 'rule';
-}
-
 /* ------------------------------ 周报 ------------------------------ */
 
 /** 周学习报告。 */

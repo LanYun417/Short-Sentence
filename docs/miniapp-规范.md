@@ -36,7 +36,7 @@ client-miniapp/
 │  ├─ index / practice / growth / leaderboard / profile / login
 │  ├─ stages/       # 情景闯关：index（地图）/ scene（剧本）/ script（关卡）/ dialogue（对话）
 │  ├─ banks / library / cards / checkin      # 题库 / 语句库 / 句签 / 打卡
-│  ├─ boss / ipa / word-root / coach / weekly # Boss / 音标 / 词根 / AI 私教 / 周报
+│  ├─ boss / ipa / word-root / weekly        # Boss / 音标 / 词根 / 周报
 │  └─ notices / feedback / submissions / team / profile-edit / chains(+detail)
 ├─ scripts/         # check-pages.mjs：页面四件套、事件绑定、WXML 闭合、wx:key、tabBar 图标
 └─ assets/tabbar/   # tabBar 图标（sharp 由 SVG 渲染，双色各一套）
@@ -45,7 +45,7 @@ client-miniapp/
 ## 二·补、功能覆盖与已知限制
 
 已接入（26 个页面）：登录、刷题（默写/拼词）、题库（场景/节日）、语句库（收藏/记录/复习）、
-成长、排行榜、句签、打卡、每日 Boss、音标、词根、AI 私教、周报、情景闯关（地图/剧本/关卡/对话）、
+成长、排行榜、句签、打卡、每日 Boss、音标、词根、周报、情景闯关（地图/剧本/关卡/对话）、
 接龙、小分队、投稿、通知、反馈、资料编辑、注销与数据导出。
 
 **刻意未接入**（附原因，别当成遗漏）：
