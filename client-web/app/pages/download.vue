@@ -15,9 +15,11 @@ import { apiFetch } from '~/composables/useApi';
 definePageMeta({ layout: 'download' });
 
 usePageSeo({
-  title: '下载短句 App',
-  description: '把短句装进口袋：通勤路上也能刷两题、领每日 AI 句签。Android 安装包，点击即下。',
+  title: '下载安卓 App',
+  description:
+    '下载短句 Android 安装包，把英语场景闪卡装进口袋：通勤路上也能刷两题、领取每日 AI 句签，学习进度与网页端同步。',
   indexable: true,
+  keywords: '短句App,英语学习App,英语闪卡,背单词软件,Android英语应用,看图学英语',
 });
 
 const config = useRuntimeConfig();
@@ -68,6 +70,71 @@ const FEATURES = [
   { icon: 'i-lucide-refresh-cw', title: '间隔复习', desc: '科学记忆曲线，记得更牢' },
   { icon: 'i-lucide-bookmark', title: '离线收藏', desc: '喜欢的句子随身带' },
 ] as const;
+
+/** 下载页 FAQ：模板 <details> 与 FAQPage 结构化数据共用同一份文案。 */
+const FAQS = [
+  {
+    q: '短句 App 支持哪些设备？',
+    a: '目前提供 Android 安装包（.apk），适用于主流 Android 手机；电脑和 iPhone 可以直接使用网页端，微信里也可以搜索小程序使用。',
+  },
+  {
+    q: '下载和使用需要付费吗？',
+    a: '不需要。短句免费使用，注册账号后即可开始刷题、复习、打卡并同步学习进度。',
+  },
+  {
+    q: '安装时提示「禁止安装未知来源应用」怎么办？',
+    a: '这是 Android 系统对浏览器下载安装包的默认安全提示。按页面上的安装指引，在设置里允许本次安装即可继续。',
+  },
+  {
+    q: 'App 和网页端的数据同步吗？',
+    a: '同步。同一账号在 Android App、网页端与微信小程序之间的学习进度、收藏、打卡与成就互通。',
+  },
+] as const;
+
+/** 页面级结构化数据：MobileApplication（软件信息）+ FAQPage（常见问题富媒体摘要）。 */
+const siteUrl = useAbsoluteUrl('/');
+useHead(() => {
+  const appUrl = latest.value ? new URL(`/api/client/app/download/${latest.value.id}`, siteUrl).toString() : siteUrl;
+  return {
+    script: [
+      {
+        type: 'application/ld+json',
+        innerHTML: JSON.stringify({
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'MobileApplication',
+              name: '短句',
+              operatingSystem: 'Android',
+              applicationCategory: 'EducationalApplication',
+              inLanguage: 'zh-CN',
+              description: '看图学英语的场景闪卡应用：看中文默写或拼出英文，翻转对照场景配图，按遗忘曲线自动安排复习。',
+              url: new URL('/download', siteUrl).toString(),
+              ...(latest.value
+                ? {
+                    softwareVersion: latest.value.version,
+                    datePublished: latest.value.publishedAt,
+                    downloadUrl: appUrl,
+                    installUrl: appUrl,
+                  }
+                : {}),
+              offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
+            },
+            {
+              '@type': 'FAQPage',
+              inLanguage: 'zh-CN',
+              mainEntity: FAQS.map((item) => ({
+                '@type': 'Question',
+                name: item.q,
+                acceptedAnswer: { '@type': 'Answer', text: item.a },
+              })),
+            },
+          ],
+        }),
+      },
+    ],
+  };
+});
 </script>
 
 <template>
@@ -210,6 +277,39 @@ const FEATURES = [
         <p class="mt-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100">{{ f.title }}</p>
         <p class="mt-1 text-xs leading-relaxed text-slate-400">{{ f.desc }}</p>
       </div>
+    </section>
+
+    <!-- ============ 常见问题（FAQPage 结构化数据对应可见内容） ============ -->
+    <section class="anim-in mt-5" aria-labelledby="download-faq-title" style="animation-delay: 300ms">
+      <h2 id="download-faq-title" class="px-1 text-base font-semibold text-slate-800 dark:text-slate-100">
+        下载与安装常见问题
+      </h2>
+      <div class="mt-3 space-y-2.5">
+        <details
+          v-for="(item, i) in FAQS"
+          :key="item.q"
+          :open="i === 0"
+          class="group rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-slate-800/80"
+        >
+          <summary
+            class="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-slate-800 dark:text-slate-100"
+          >
+            {{ item.q }}
+            <UIcon
+              name="i-lucide-chevron-down"
+              class="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180"
+            />
+          </summary>
+          <p class="mt-2.5 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{{ item.a }}</p>
+        </details>
+      </div>
+      <p class="mt-3 px-1 text-xs text-slate-400">
+        还没有账号？
+        <NuxtLink to="/register" class="font-medium text-sky-600 hover:underline dark:text-sky-400">免费注册</NuxtLink>
+        ，或在浏览器直接打开
+        <NuxtLink to="/" class="font-medium text-sky-600 hover:underline dark:text-sky-400">网页版</NuxtLink>
+        开始学习。
+      </p>
     </section>
   </div>
 </template>

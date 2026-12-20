@@ -89,7 +89,7 @@ answering ──提交(确定/回车)──▶ flipped ──下一题(回车/�
 - 注册/登录走 `/api/client/auth/*`，令牌存 Pinia 持久化（`auth` store）；
 - 401：先尝试一次 refresh，失败清态跳 `/login?redirect=当前路径`；
 - 个人中心字段：头像、昵称、邮箱、出生年月日、性别（male/female/**secret 保密**）、个性签名；头像走后端文件接口上传；
-- 游客态：未登录可浏览首页示例题，**答题/收藏/复习必须登录**（接口层 401 即拦截跳登录）。
+- 游客态：未登录访问 `/` 看到的是**可索引的产品落地页**（`LandingPage.vue`），登录后才渲染刷题工作台（`HomePractice.vue`）；其余业务页（刷题、收藏、复习、功能…）未登录会被 `auth` 中间件重定向到 `/login`。
 - **注销账号**（`/account-delete`，入口在「个人中心 → 账号安全」）与**数据导出**：
   - 注销为**不可逆**操作，服务端要求二次身份校验：先 `POST /client/auth/deletion-code`
     把验证码发到**本人**邮箱，再 `DELETE /client/auth/me` 带 `emailCode`（`reasonType`
@@ -122,3 +122,25 @@ npm run build        # nuxt build（产物构建）
 ```
 
 提交前另跑根目录 `format:check` / `lint`（见 `docs/git-提交规范.md` 第 7 节）；路由、交互、SSE 三处必须有可复现的手工验证步骤记录在 PR 描述里。
+
+## 8. SEO 与可抓取性（2026-12-20 起）
+
+**可索引面只有 6 个公开 URL**：`/`（访客态落地页）、`/download`、`/login`、`/register`、`/privacy`、`/terms`。其余页面全部私有（登录后可见、noindex）。
+
+- **根路径 `/` 双态**（`pages/index.vue`）：未登录（含爬虫，无 Cookie）→ `LandingPage.vue` 落地页（可索引、正文全部 SSR 输出、含 FAQ 可见 `<details>`）；已登录 → `HomePractice.vue` 刷题工作台（`noindex, nofollow`）。**不要给 `/` 加 `middleware: ['auth']`**——那会把主域名变成 302 登录页，等于放弃首页收录。
+- **新增私有路由必须同时加两处**：`nuxt.config.ts` 的 `robots.disallow` 与 `sitemap.exclude`。sitemap 模块会自动发现全部 pages 路由，漏一处就会把私有页写进 `/sitemap.xml` 和 `/llms.txt`（`/boss` `/history` `/ipa` `/library` `/submissions` 曾因此泄漏）。
+- **页面 SEO 统一走 `usePageSeo({...})`**（默认 noindex）：
+  - `indexable: true` → `robots: index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1`；
+  - `og:title` 自动拼「`· 短句`」品牌后缀（`titleTemplate` 只管 `<title>`，不管 og）；
+  - `type: 'article'` + `modifiedDate: 'YYYY-MM-DD'` 用于政策/协议类页面（输出 `og:type=article` 与 `article:modified_time`）；
+  - `keywords` 仅在真正相关的公开页少量填写，不堆砌；
+  - canonical / og:url / og:locale / og:site_name 由 `@nuxtjs/seo`（seo-utils）自动生成，**不要在页面里手写 canonical**，否则会出现两条。
+- **结构化数据**：
+  - `app.vue` 统一输出 `Organization` + `WebApplication`（`@id` 用 `${siteUrl}#organization` / `#app`，URL 运行时由 `useAbsoluteUrl` 拼绝对地址，含 `og:image:alt`）；
+  - **不要手写 `WebSite` / `WebPage`**：`nuxt-schema-org` 的 `defaults` 已按 `site` 配置自动生成 `#website` 与每页 `#webpage`。需要给某页补字段（如 `dateModified`）时，用**同一个 `@id`（`${pageUrl}#webpage`）合并**，不要另起实体；
+  - 页面专属 JSON-LD（`FAQPage` / `MobileApplication` 等）直接 `useHead({ script: [{ type: 'application/ld+json', innerHTML: JSON.stringify(...) }] })`；**FAQPage 的问答必须与页面可见 DOM 逐字一致**（模板与 JSON-LD 共用同一份 `FAQS` 常量）。
+- **旧路由 301**：`/ai`、`/library` 在 `nuxt.config.ts` 的 `routeRules` 配 `redirect … statusCode: 301` 到 `/features?tab=ai|banks`（服务端首跳 301 合并权重）；页面里的 `definePageMeta({ redirect })` 保留给站内 SPA 点击兜底。
+- **404**：`app/error.vue` 输出 noindex、标题、`<h1>` 与回首页/下载页入口；状态码保持 404。Nitro 对非 HTML Accept 的请求会返回 JSON 错误体——用 curl 验证页面时要带 `-H "Accept: text/html"`。
+- **PWA / 杂项 meta**：`public/site.webmanifest`（名称、图标、主题色）在 `app.head.link` 挂载；`application-name`、`apple-mobile-web-app-title`、`format-detection: telephone=no` 在 `nuxt.config.ts` 的 `app.head.meta`。`nuxt-ai-ready` 自动提供 `/llms.txt`、`/llms-full.txt`、`/sitemap.md`、`/{page}.md`（页面清单同样受 sitemap.exclude 约束）。
+- **生产环境必须注入 `NUXT_PUBLIC_SITE_URL=https://<域名>`**：canonical / og:url / sitemap loc / JSON-LD 的绝对地址优先取它，未配置时按请求 Host 推断（本地验证会看到 `127.0.0.1:3010`）。
+- **验证方法**：`npm run build` 后 `PORT=3010 HOST=127.0.0.1 node .output/server/index.mjs`，然后 curl 检查：`/` 返回 200 且含落地页正文与 `index, follow`；`/profile` 302 到登录；`/ai` `/library` 301；不存在路径 404 且输出 error.vue；`/robots.txt`、`/sitemap.xml`、`/llms.txt` 的清单与白名单一致。

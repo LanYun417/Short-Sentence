@@ -1,0 +1,25 @@
+{
+  "name": "短句 · 看图学英语的场景闪卡",
+  "short_name": "短句",
+  "description": "每天 20 句，看图学英语。场景闪卡 + 间隔重复 + AI 拓展，用完即走。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0ea5e9",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

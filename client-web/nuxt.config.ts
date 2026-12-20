@@ -179,6 +179,7 @@ export default defineNuxtConfig({
     disallow: [
       '/features',
       '/ai',
+      '/library',
       '/favorites',
       '/review',
       '/weakness',
@@ -186,6 +187,10 @@ export default defineNuxtConfig({
       '/notices',
       '/feedback',
       '/leaderboard',
+      '/boss',
+      '/ipa',
+      '/history',
+      '/submissions',
       '/stages',
       '/stages/*',
       '/chains',
@@ -196,11 +201,14 @@ export default defineNuxtConfig({
     ],
   },
 
-  // sitemap：只保留公开入口。模块会自动发现全部路由，不排除就会把私有页也写进去。
+  // sitemap：只保留公开入口。模块会自动发现全部路由，不排除就会把私有页也写进去
+  // （曾漏掉 /boss /history /ipa /library /submissions，被自动发现塞进 sitemap）。
+  // 站点根 `/` 对访客是落地页、对登录用户是工作台，统一由 urls() 声明为最高优先级。
   sitemap: {
     exclude: [
       '/features',
       '/ai',
+      '/library',
       '/favorites',
       '/review',
       '/weakness',
@@ -208,6 +216,10 @@ export default defineNuxtConfig({
       '/notices',
       '/feedback',
       '/leaderboard',
+      '/boss',
+      '/ipa',
+      '/history',
+      '/submissions',
       '/stages',
       '/stages/*',
       '/chains',
@@ -218,9 +230,20 @@ export default defineNuxtConfig({
     ],
     urls: () => [
       { loc: '/', changefreq: 'daily', priority: 1 },
-      { loc: '/login', changefreq: 'monthly', priority: 0.3 },
+      { loc: '/download', changefreq: 'weekly', priority: 0.9 },
       { loc: '/register', changefreq: 'monthly', priority: 0.5 },
+      { loc: '/login', changefreq: 'monthly', priority: 0.4 },
+      { loc: '/privacy', changefreq: 'yearly', priority: 0.3 },
+      { loc: '/terms', changefreq: 'yearly', priority: 0.3 },
     ],
+  },
+
+  // 旧路由永久重定向（301）：历史书签 / 外链仍可用，且把权重合并到新地址
+  // （/features 为主页面）。页面级 definePageMeta 里保留的 redirect 只管站内 SPA 点击，
+  // 服务端首跳由这里接管，返回 301 而不是 302。
+  routeRules: {
+    '/ai': { redirect: { to: '/features?tab=ai', statusCode: 301 } },
+    '/library': { redirect: { to: '/features?tab=banks', statusCode: 301 } },
   },
 
   app: {
@@ -235,6 +258,11 @@ export default defineNuxtConfig({
         // 浏览器 / 系统 UI 主题色（跟随亮暗）
         { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' },
         { name: 'theme-color', content: '#0f172a', media: '(prefers-color-scheme: dark)' },
+        // 应用名（添加到主屏 / 浏览器识别用）
+        { name: 'application-name', content: '短句' },
+        { name: 'apple-mobile-web-app-title', content: '短句' },
+        // 禁止 iOS 把数字串识别成电话号码链接（句子内容里有数字时不被改造）
+        { name: 'format-detection', content: 'telephone=no' },
       ],
       // 注：文档语言（htmlAttrs.lang）与分享图（og:image 等）都在 app.vue 里运行时声明。
       // 原因：二者都依赖「当前站点域名」，构建期拿不到；写成静态相对值会被判定为
@@ -245,6 +273,8 @@ export default defineNuxtConfig({
         { rel: 'icon', type: 'image/x-icon', sizes: '32x32', href: '/favicon.ico' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         { rel: 'mask-icon', href: '/favicon.svg', color: '#4f46e5' },
+        // PWA 清单：名称、图标、主题色（public/site.webmanifest）
+        { rel: 'manifest', href: '/site.webmanifest' },
       ],
     },
   },

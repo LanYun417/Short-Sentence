@@ -3,13 +3,36 @@
  * 用户协议（公开页，可被搜索引擎收录）。
  * 覆盖：服务内容、账号注册与安全、用户行为规范（含 UGC 规则）、知识产权、免责与变更、法律适用。
  */
+const updatedAt = '2026-11-15';
+
 usePageSeo({
   title: '用户协议',
-  description: '使用短句产品前请阅读的用户服务协议。',
+  description: '使用短句产品前请阅读的用户服务协议，包含账号规则、用户行为规范与知识产权说明。',
   indexable: true,
+  type: 'article',
+  modifiedDate: updatedAt,
 });
 
-const updatedAt = '2026-11-15';
+/** 在 nuxt-schema-org 自动生成的 WebPage 上补充更新日期（同 @id 合并，不重复建实体）。 */
+const siteUrl = useAbsoluteUrl('/');
+const pageUrl = new URL('/terms', siteUrl).toString();
+useHead({
+  script: [
+    {
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        '@id': `${pageUrl}#webpage`,
+        name: '用户协议',
+        inLanguage: 'zh-CN',
+        url: pageUrl,
+        dateModified: updatedAt,
+        isPartOf: { '@id': `${siteUrl}#website` },
+      }),
+    },
+  ],
+});
 </script>
 
 <template>

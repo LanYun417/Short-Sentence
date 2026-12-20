@@ -4,13 +4,36 @@
  * 覆盖：收集的信息、用途、第三方服务、存储与安全、未成年人保护、注销、联系我们。
  * 修改时注意与实际数据流保持一致（账号 / 学习记录 / 反馈 / AI 生成内容 / 设备信息）。
  */
+const updatedAt = '2026-11-15';
+
 usePageSeo({
   title: '隐私政策',
-  description: '短句如何收集、使用和保护你的个人信息。',
+  description: '短句如何收集、使用和保护你的个人信息，以及账号注销与数据删除方式。',
   indexable: true,
+  type: 'article',
+  modifiedDate: updatedAt,
 });
 
-const updatedAt = '2026-11-15';
+/** 在 nuxt-schema-org 自动生成的 WebPage 上补充更新日期（同 @id 合并，不重复建实体）。 */
+const siteUrl = useAbsoluteUrl('/');
+const pageUrl = new URL('/privacy', siteUrl).toString();
+useHead({
+  script: [
+    {
+      type: 'application/ld+json',
+      innerHTML: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'WebPage',
+        '@id': `${pageUrl}#webpage`,
+        name: '隐私政策',
+        inLanguage: 'zh-CN',
+        url: pageUrl,
+        dateModified: updatedAt,
+        isPartOf: { '@id': `${siteUrl}#website` },
+      }),
+    },
+  ],
+});
 </script>
 
 <template>

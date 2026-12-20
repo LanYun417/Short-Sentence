@@ -31,8 +31,22 @@ const NAV_ITEMS = [
   { to: '/profile', label: '我的', icon: 'i-lucide-user' },
 ];
 
-/** 当前导航是否激活（精确匹配根路径，其余前缀匹配）。 */
+/**
+ * 访客（未登录）顶栏导航：指向首页落地页的锚点区块与下载页。
+ * 不再展示应用内导航（那些页面都需要登录，点了只会被弹回登录页），
+ * 同时给落地页的「功能特性 / 常见问题」区块建立站内链接。
+ */
+const GUEST_NAV_ITEMS = [
+  { to: '/#features', label: '功能特性' },
+  { to: '/#faq', label: '常见问题' },
+  { to: '/download', label: '下载 App' },
+];
+
+/** 当前导航是否激活（精确匹配根路径，其余前缀匹配）；带锚点的访客链接不参与激活态。 */
 function isActive(to: string): boolean {
+  if (to.includes('#')) {
+    return false;
+  }
   return to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(`${to}/`);
 }
 
@@ -89,8 +103,8 @@ function onLogout(): void {
           >
         </NuxtLink>
 
-        <!-- 桌面端内联导航 -->
-        <nav class="hidden flex-1 items-center gap-1 md:flex">
+        <!-- 桌面端内联导航：登录用户是应用导航，访客是落地页锚点 + 下载入口 -->
+        <nav v-if="auth.loggedIn" class="hidden flex-1 items-center gap-1 md:flex" aria-label="主导航">
           <NuxtLink
             v-for="item in NAV_ITEMS"
             :key="item.to"
@@ -103,6 +117,16 @@ function onLogout(): void {
             "
           >
             <UIcon :name="item.icon" class="h-4 w-4" />
+            {{ item.label }}
+          </NuxtLink>
+        </nav>
+        <nav v-else class="hidden flex-1 items-center gap-1 md:flex" aria-label="站点导航">
+          <NuxtLink
+            v-for="item in GUEST_NAV_ITEMS"
+            :key="item.to"
+            :to="item.to"
+            class="rounded-full px-3 py-1.5 text-sm text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          >
             {{ item.label }}
           </NuxtLink>
         </nav>
@@ -120,7 +144,8 @@ function onLogout(): void {
           />
 
           <template v-if="!auth.loggedIn">
-            <UButton to="/login" size="sm" class="anim-pop ml-1"> 登录 </UButton>
+            <UButton to="/login" color="neutral" variant="ghost" size="sm" class="ml-1"> 登录 </UButton>
+            <UButton to="/register" size="sm">注册</UButton>
           </template>
           <template v-else>
             <UButton
@@ -169,7 +194,7 @@ function onLogout(): void {
           原来写死 pb-16（64px）：Tab 栏本身就有 59px，再叠安全区就盖住内容最后一截
           （题卡背面的「你的答案」曾被压住，2026-10-28 用户截图）。
         -->
-        <div class="pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <div :class="auth.loggedIn ? 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0' : 'pb-8'">
           <slot />
           <!-- 站点页脚：备案号（ICP / 公安备案），随内容滚动到底部出现 -->
           <div class="mx-auto max-w-3xl px-4">
@@ -179,9 +204,11 @@ function onLogout(): void {
       </AppScrollArea>
     </main>
 
-    <!-- 移动端底部 Tab 栏（滑动指示器） -->
+    <!-- 移动端底部 Tab 栏（滑动指示器）：仅登录用户展示，访客没有可用的 Tab 目标 -->
     <nav
+      v-if="auth.loggedIn"
       class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200/70 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden dark:border-slate-800/70 dark:bg-slate-900/90"
+      aria-label="底部导航"
     >
       <div class="relative mx-auto flex max-w-3xl">
         <!-- 指示器：随激活项滑动（宽度按导航项数量均分，避免写死 1/4） -->

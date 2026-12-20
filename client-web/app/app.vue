@@ -48,10 +48,60 @@ if (ssrTodayCard.value) {
 }
 
 /**
- * 结构化数据（JSON-LD）：让搜索引擎直接理解「这是什么产品」，是富媒体摘要的前提。
- * 放在根组件而非单个页面：任何入口被收录时都带着它。
+ * 站点的绝对地址素材（SSR 时按当前请求/部署域名解析）。
+ * 结构化数据里的 url / logo / image 都要求绝对地址，爬虫不解析相对路径。
  */
-const siteConfig = useSiteConfig();
+const siteUrl = useAbsoluteUrl('/');
+const ogImage = useAbsoluteUrl('/og-image.png');
+const logoUrl = useAbsoluteUrl('/apple-touch-icon.png');
+
+/**
+ * 全局结构化数据（JSON-LD）：让搜索引擎直接理解「这是什么产品」，是富媒体摘要的前提。
+ * 放在根组件而非单个页面：任何入口被收录时都带着它。
+ *
+ * 这里只声明 Organization（主体）与 WebApplication（产品）两个实体；
+ * WebSite 与每个页面的 WebPage 由 nuxt-schema-org 的 defaults 自动按站点/页面配置
+ * 生成（@id 为 `#website` / `#webpage`），**不要重复手写 WebSite**——
+ * 两个同名 @id 的 WebSite 节点会在语义上打架。
+ */
+const siteJsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${siteUrl}#organization`,
+      name: '短句',
+      alternateName: 'Short Sentence',
+      url: siteUrl,
+      logo: { '@type': 'ImageObject', url: logoUrl, width: 180, height: 180 },
+    },
+    {
+      '@type': 'WebApplication',
+      '@id': `${siteUrl}#app`,
+      name: '短句',
+      url: siteUrl,
+      applicationCategory: 'EducationalApplication',
+      operatingSystem: 'Web, Android',
+      inLanguage: 'zh-CN',
+      description: '看图学地道英语的场景闪卡应用：看中文默写或拼出英文，翻转对照场景配图，按遗忘曲线自动安排复习。',
+      featureList: [
+        '视觉场景闪卡',
+        '默写与拼词两种作答',
+        '间隔重复复习',
+        'AI 场景造句',
+        'AI 题目解析',
+        '词根词缀拆解',
+        '情景闯关',
+        '句子接龙',
+        '每日句签',
+        '排行榜与成就',
+      ],
+      image: ogImage,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
+      publisher: { '@id': `${siteUrl}#organization` },
+    },
+  ],
+});
 
 /**
  * 主题联动原生控件：把当前 color-scheme 写到 <html> 的 style 上，让原生控件
@@ -59,12 +109,6 @@ const siteConfig = useSiteConfig();
  * 与 class 切换同源（都来自 colorMode），首帧 SSR 渲染就带上正确值。
  */
 const colorMode = useColorMode();
-
-/**
- * 站点兜底分享图（public/og-image.png）的绝对地址。
- * 爬虫只认绝对 URL，所以必须在运行时按当前站点域名拼出来。
- */
-const ogImage = useAbsoluteUrl('/og-image.png');
 
 useHead({
   htmlAttrs: {
@@ -84,6 +128,7 @@ useHead({
     // 站点兜底分享图。必须是绝对 URL（爬虫按绝对地址取图），因此在运行时拼，
     // 而不是写死在 nuxt.config 里（那时还不知道部署域名）。
     { property: 'og:image', content: ogImage },
+    { property: 'og:image:alt', content: '短句 · 看图学英语的场景闪卡' },
     { property: 'og:image:type', content: 'image/png' },
     { property: 'og:image:width', content: '1600' },
     { property: 'og:image:height', content: '840' },
@@ -91,23 +136,7 @@ useHead({
   script: [
     {
       type: 'application/ld+json',
-      innerHTML: JSON.stringify({
-        '@context': 'https://schema.org',
-        '@graph': [
-          { '@type': 'WebSite', name: '短句', url: siteConfig.url || '/', inLanguage: 'zh-CN' },
-          {
-            '@type': 'WebApplication',
-            name: '短句',
-            url: siteConfig.url || '/',
-            applicationCategory: 'EducationalApplication',
-            operatingSystem: 'Web',
-            inLanguage: 'zh-CN',
-            description: '每天 20 句，看图学地道英语。场景闪卡 + 间隔重复 + AI 拓展。',
-            featureList: ['视觉场景闪卡', '间隔重复复习', 'AI 场景造句', '词根拆解', '每日句签'],
-            offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
-          },
-        ],
-      }),
+      innerHTML: siteJsonLd,
     },
   ],
 });
