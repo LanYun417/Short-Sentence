@@ -1,3 +1,6 @@
+/**
+ * pickVoice 单测：语音精确匹配优先与同语种前缀回退。
+ */
 import { describe, expect, it } from 'vitest';
 
 import { pickVoice, useTts } from '~/composables/useTts';

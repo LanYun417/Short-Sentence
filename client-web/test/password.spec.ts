@@ -1,3 +1,6 @@
+/**
+ * 口令长度口径单测：边界包含与提示文案常量保持一致。
+ */
 import { describe, expect, it } from 'vitest';
 
 import { isPasswordLengthValid, PASSWORD_HINT, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '~/utils/password';

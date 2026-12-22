@@ -1,3 +1,6 @@
+/**
+ * parseRetryAfter 单测：Retry-After 秒数解析与非法值兜底。
+ */
 import { describe, expect, it } from 'vitest';
 import { parseRetryAfter } from '../app/utils/retry-after';
 

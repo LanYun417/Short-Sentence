@@ -1,3 +1,6 @@
+/**
+ * parseAiJson 单测：剥掉代码围栏、容错模型前后解释文字、非法 JSON 返回 null。
+ */
 import { describe, expect, it } from 'vitest';
 import { normalizeExpandResult, normalizeWordRootResult, parseAiJson, toWordRootItem } from '../app/utils/ai-result';
 import type { AiWordRootResult } from '../app/types';

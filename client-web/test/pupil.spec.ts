@@ -1,3 +1,6 @@
+/**
+ * pupilOffset 单测：瞳孔跟随光标的偏移方向与限幅。
+ */
 import { describe, expect, it } from 'vitest';
 import { pupilOffset } from '../app/utils/pupil';
 

@@ -1,3 +1,6 @@
+/**
+ * buildPosterModel 单测：周报海报数据口径与柱状图归一化。
+ */
 import { describe, expect, it } from 'vitest';
 
 import { buildPosterModel, posterHeight, type WeeklyPosterReport } from '~/composables/useWeeklyPoster';

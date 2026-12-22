@@ -1,3 +1,6 @@
+/**
+ * normalizeAnswer 单测：大小写、标点与空白归一，同时保留词内撇号。
+ */
 import { describe, expect, it } from 'vitest';
 import { normalizeAnswer } from '../app/utils/answer-normalize';
 

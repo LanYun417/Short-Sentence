@@ -1,3 +1,6 @@
+/**
+ * Vitest 配置：客户端单元测试运行环境设置。
+ */
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
