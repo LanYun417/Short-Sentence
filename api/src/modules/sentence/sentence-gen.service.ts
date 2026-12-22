@@ -557,7 +557,7 @@ export class SentenceGenService implements OnModuleInit {
           targetCount: target,
           triggerType: 'manual',
           // 重置为 pending：上次失败/进程重启留下的 running、failed 批次要能重新跑
-          //（计数保留，execute 从行里读回来续跑，不重复生成已入库的题）。
+          // （计数保留，execute 从行里读回来续跑，不重复生成已入库的题）。
           status: 'pending',
           festivalName: entry.name,
           festivalDate: entry.date,

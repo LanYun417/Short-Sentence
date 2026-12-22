@@ -1,15 +1,15 @@
-import js from '@eslint/js';
-import tseslint from 'typescript-eslint';
-import pluginVue from 'eslint-plugin-vue';
-import vueParser from 'vue-eslint-parser';
-import prettierRecommended from 'eslint-plugin-prettier/recommended';
-
 /**
  * LYAdmin 根目录 ESLint 扁平配置（flat config）。
  * 统一覆盖后端 api/ 与前端 admin/（Vue3 中后台）、client-web/（Nuxt 用户端）的
  * TypeScript / Vue 源码；client-android/（Flutter/Dart）不在 ESLint 管辖范围。
  * 注意：注释内不可出现连续星号加斜杠的 glob 写法，否则会提前闭合块注释。
  */
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+import pluginVue from 'eslint-plugin-vue';
+import vueParser from 'vue-eslint-parser';
+import prettierRecommended from 'eslint-plugin-prettier/recommended';
+
 export default [
   {
     ignores: [
