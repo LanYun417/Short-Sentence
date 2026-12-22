@@ -1,3 +1,6 @@
+/**
+ * loadAiSettings 单测：模型列表解析与旧版单模型配置的一次性迁移。
+ */
 import { describe, expect, it } from 'vitest';
 import { AI_CONFIG_KEYS, LEGACY_AI_CONFIG_KEYS } from '../src/common/ai/ai.constants.js';
 import { loadAiSettings } from '../src/common/ai/ai.config.js';

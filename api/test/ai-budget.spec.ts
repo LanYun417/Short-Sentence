@@ -1,3 +1,6 @@
+/**
+ * evaluateBudget 单测：调用次数与 token 双维度预算闸门及超限判定。
+ */
 import { describe, expect, it } from 'vitest';
 import { budgetSummary, evaluateBudget } from '../src/common/ai/ai-budget.util.js';
 

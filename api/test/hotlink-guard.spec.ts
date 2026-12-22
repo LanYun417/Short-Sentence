@@ -1,3 +1,6 @@
+/**
+ * isRefererAllowed 单测：同源、无 Referer 与开发期私有地址放行规则。
+ */
 import type { NextFunction, Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import { HotlinkGuardMiddleware, isRefererAllowed } from '../src/common/file/file-guards.js';

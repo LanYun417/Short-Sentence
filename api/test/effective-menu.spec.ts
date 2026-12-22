@@ -1,3 +1,6 @@
+/**
+ * 有效菜单合并单测：角色菜单并集叠加额外授予与撤销（撤销优先）。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import {
   loadUserMenuOverrides,

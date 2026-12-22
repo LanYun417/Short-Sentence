@@ -1,3 +1,6 @@
+/**
+ * 运维脚本：统计当年各节日题库的就绪题数与缺失情况。
+ */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../src/app.module.js';

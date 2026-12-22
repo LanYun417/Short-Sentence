@@ -1,3 +1,6 @@
+/**
+ * 缓存单测：HTTP 日志批量合并刷盘与菜单树缓存。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import { AuthCacheService } from '../src/common/auth/auth-cache.service.js';
 import { DataScopeService } from '../src/common/auth/data-scope.service.js';

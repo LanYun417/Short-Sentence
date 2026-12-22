@@ -1,3 +1,6 @@
+/**
+ * 每日 Boss 单测：题面脱敏、同日确定性与题库为空时的兜底。
+ */
 import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';

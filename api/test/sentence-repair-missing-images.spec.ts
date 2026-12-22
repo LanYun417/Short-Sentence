@@ -1,3 +1,6 @@
+/**
+ * 缺图修复单测：仅受理磁盘文件真正缺失的题及单次上限。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ADVANCED } from '../src/common/ai/ai-protocol.js';
 import { SentenceGenService } from '../src/modules/sentence/sentence-gen.service.js';

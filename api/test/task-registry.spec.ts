@@ -1,3 +1,6 @@
+/**
+ * 任务说明单测：AI 任务说明占位符与按用途解析实际模型名。
+ */
 import { describe, expect, it } from 'vitest';
 import { buildTaskRegistry, renderTaskDescription } from '../src/modules/task/task.registry.js';
 import { DEFAULT_ADVANCED, resolveModel, type AiModelConfig } from '../src/common/ai/ai-protocol.js';

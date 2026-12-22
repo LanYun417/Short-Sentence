@@ -1,3 +1,6 @@
+/**
+ * 间隔重复单测：毕业维护间隔梯度与长期维护间隔。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { QuestionsService } from '../src/modules/client/questions/questions.service.js';

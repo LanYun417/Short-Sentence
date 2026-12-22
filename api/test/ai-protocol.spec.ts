@@ -1,3 +1,6 @@
+/**
+ * AI 协议单测：端点拼接、格式归一与高级参数解析。
+ */
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_ADVANCED,

@@ -1,3 +1,6 @@
+/**
+ * allFestivalsOf 单测：公历、浮动、农历与清明日期口径。
+ */
 import { describe, expect, it } from 'vitest';
 
 import { allFestivalsOf, festivalCoverPromptOf, festivalEntryOf } from '../src/common/calendar/festivals.js';

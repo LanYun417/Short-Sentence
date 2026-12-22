@@ -1,3 +1,6 @@
+/**
+ * 排行榜缓存单测：Redis 命中 TTL 与不同用户的个人名次隔离。
+ */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RedisService } from '../src/common/redis/redis.service.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';

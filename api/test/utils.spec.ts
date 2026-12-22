@@ -1,3 +1,6 @@
+/**
+ * 通用工具单测：分页参数解析的默认值、上限截断与非法值兜底。
+ */
 import { describe, expect, it } from 'vitest';
 import { PAGINATION } from '../src/common/config/constants.js';
 import {

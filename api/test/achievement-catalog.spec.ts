@@ -1,3 +1,6 @@
+/**
+ * 成就目录一致性单测：定义与判定条件一一对应、编码唯一、零状态不误发。
+ */
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENT_SEEDS } from '../src/prisma/seed.service.js';
 import { ACHIEVEMENT_CONDITIONS } from '../src/modules/client/gamify/gamify.service.js';

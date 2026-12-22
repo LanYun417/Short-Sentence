@@ -1,3 +1,6 @@
+/**
+ * Vitest 配置：后端单元测试运行环境设置。
+ */
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({

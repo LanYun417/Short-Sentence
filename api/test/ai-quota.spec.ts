@@ -1,3 +1,6 @@
+/**
+ * AiQuotaService 额度优先级单测：单用户专属额度与全局额度的覆盖关系。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import { AiQuotaService } from '../src/common/ai/ai-quota.service.js';
 

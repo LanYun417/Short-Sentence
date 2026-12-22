@@ -1,3 +1,6 @@
+/**
+ * 单题重生成配图单测：题目不存在 404 与重试/失败分支。
+ */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ADVANCED } from '../src/common/ai/ai-protocol.js';
 import sharp from 'sharp';

@@ -1,3 +1,6 @@
+/**
+ * aiTypeLabel 单测：AI 调用类型中文名、旧命名合并与未知类型兜底。
+ */
 import { describe, expect, it } from 'vitest';
 import { AI_TYPE_LABELS, aiTypeFilterValues, aiTypeLabel } from '../src/modules/analytics/ai-type.js';
 

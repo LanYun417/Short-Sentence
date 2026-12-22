@@ -1,3 +1,6 @@
+/**
+ * 音标学习单测：「学会了」XP 幂等发放与不存在音标的 404 处理。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { IpaService } from '../src/modules/client/ipa/ipa.service.js';

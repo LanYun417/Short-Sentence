@@ -1,3 +1,6 @@
+/**
+ * 抽题层配图过滤单测：各类题池均要求已有配图。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { QuestionsService } from '../src/modules/client/questions/questions.service.js';

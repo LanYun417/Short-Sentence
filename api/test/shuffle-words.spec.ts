@@ -1,3 +1,6 @@
+/**
+ * shuffleWords 单测：词块不增减、保留标点且不原样返回。
+ */
 import { describe, expect, it } from 'vitest';
 import { normalizeAnswer, shuffleWords } from '../src/modules/client/questions/questions.service.js';
 

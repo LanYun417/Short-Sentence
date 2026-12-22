@@ -1,3 +1,6 @@
+/**
+ * computeLeaderboard 单测：按答对数降序、同分同名次与 topN 截断。
+ */
 import { describe, expect, it } from 'vitest';
 import {
   LEADERBOARD_TYPES,

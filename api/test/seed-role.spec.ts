@@ -1,3 +1,6 @@
+/**
+ * seedRole 单测：已存在角色不覆盖授权与恢复默认授权的行为。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import { resetSeedRoleMenus, seedRole } from '../src/prisma/seed.service.js';
 

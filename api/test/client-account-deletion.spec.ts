@@ -1,3 +1,6 @@
+/**
+ * 账号注销二次身份校验单测：验证码校验、匿名化落库与令牌失效。
+ */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { config } from '../src/common/config/config.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';

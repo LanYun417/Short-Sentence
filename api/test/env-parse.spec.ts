@@ -1,3 +1,6 @@
+/**
+ * 环境变量解析单测：.env 加载顺序与不覆盖已有变量的约定。
+ */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';

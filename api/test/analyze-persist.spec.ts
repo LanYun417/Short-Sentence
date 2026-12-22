@@ -1,3 +1,6 @@
+/**
+ * analyzeStream 解析入库单测：流式结束后把累积文本条件写回 explanation。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ADVANCED } from '../src/common/ai/ai-protocol.js';
 import { Observable, of } from 'rxjs';

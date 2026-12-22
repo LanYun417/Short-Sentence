@@ -1,3 +1,6 @@
+/**
+ * 节日题库封面单测：为每个节日取该节日自己的就绪题配图。
+ */
 import { describe, expect, it } from 'vitest';
 import { QuestionsService } from '../src/modules/client/questions/questions.service.js';
 

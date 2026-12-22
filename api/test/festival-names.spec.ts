@@ -1,3 +1,6 @@
+/**
+ * festivalNameSet 单测：节日名集合覆盖公历/农历/浮动节日且排除普通场景。
+ */
 import { describe, expect, it } from 'vitest';
 import { festivalNameSet, festivalOf, isFestivalName } from '../src/common/calendar/festivals.js';
 

@@ -1,3 +1,6 @@
+/**
+ * 孤儿配图恢复单测：按条件筛选并把命中题恢复为 ready。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import { SentenceGenService } from '../src/modules/sentence/sentence-gen.service.js';
 

@@ -1,3 +1,6 @@
+/**
+ * Vitest e2e 配置：后端端到端测试运行环境设置。
+ */
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({

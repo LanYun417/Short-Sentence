@@ -1,3 +1,6 @@
+/**
+ * 到期复习题口径单测：review 分支与无到期题时明确 404 不回落新题。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { QuestionsService } from '../src/modules/client/questions/questions.service.js';

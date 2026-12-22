@@ -1,3 +1,6 @@
+/**
+ * 周报单测：无作答兜底、正确率与活跃天数及每日明细自洽。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { GamifyService } from '../src/modules/client/gamify/gamify.service.js';

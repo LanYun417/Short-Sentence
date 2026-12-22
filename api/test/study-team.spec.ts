@@ -1,3 +1,6 @@
+/**
+ * 弱连接小队单测：同桶匹配幂等与全员结算。
+ */
 import { describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
 import { TeamService } from '../src/modules/client/team/team.service.js';

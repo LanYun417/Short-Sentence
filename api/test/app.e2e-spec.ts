@@ -1,3 +1,6 @@
+/**
+ * 应用装配冒烟测试：安全响应头、健康检查信封、401 与 404 统一错误格式。
+ */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
