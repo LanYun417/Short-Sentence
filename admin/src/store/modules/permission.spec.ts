@@ -1,3 +1,6 @@
+/**
+ * permission store 路由生成单测：嵌套路由树、绝对路径与按钮权限码去重。
+ */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 

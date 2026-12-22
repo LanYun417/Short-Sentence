@@ -1,3 +1,6 @@
+/**
+ * permission 工具单测：hasPermission 的 fail-closed 口径与单/多权限码匹配。
+ */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 

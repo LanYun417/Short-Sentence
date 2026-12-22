@@ -1,3 +1,6 @@
+/**
+ * validate 工具单测：正则口径（手机号、口令长度）与表单校验器。
+ */
 import { describe, expect, it } from 'vitest';
 import type { FormItemRule } from 'element-plus';
 

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 主内容区容器：承载路由页面，并提供页面进入动效与返回顶部入口。
+ */
 import { useTagsViewStore } from '@/store/modules/tagsView';
 
 defineOptions({ name: 'AppMain' });

@@ -1,3 +1,6 @@
+/**
+ * format 工具单测：日期格式化与空值兜底。
+ */
 import { describe, expect, it } from 'vitest';
 
 import {

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 顶栏容器：折叠侧边栏按钮 + 面包屑 + 头像等右侧操作区。
+ */
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/store/modules/app';
 import Breadcrumb from './Breadcrumb.vue';

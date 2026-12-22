@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 顶栏面包屑：由当前路由的 meta.title 生成层级导航。
+ */
 import type { BreadcrumbItem } from '@/types/router';
 
 defineOptions({ name: 'Breadcrumb' });

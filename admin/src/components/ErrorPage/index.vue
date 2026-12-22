@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 错误页通用外壳（403 / 404 / 500 复用）：展示错误码、说明与返回首页入口。
+ */
 defineOptions({ name: 'ErrorPage' });
 
 const props = withDefaults(

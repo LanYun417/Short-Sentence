@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 后台整体布局：侧边栏 + 顶栏 + 标签页 + 主内容区，窄屏切换为抽屉。
+ */
 import { useAppStore } from '@/store/modules/app';
 import Sidebar from './components/Sidebar/index.vue';
 import Navbar from './components/Navbar/index.vue';

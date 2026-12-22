@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 菜单树复选组件（角色授权 / 用户额外菜单用）：支持回显选中与半选态。
+ */
 import type { MenuNode } from '@/types/api';
 
 defineOptions({ name: 'MenuTree' });

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 通用确认弹窗：统一后台的二次确认与表单提交交互（标题 / 内容 / 取消与确认）。
+ */
 defineOptions({ name: 'BasicDialog', inheritAttrs: false });
 
 interface Props {

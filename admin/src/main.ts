@@ -1,3 +1,6 @@
+/**
+ * 应用入口：装配 Pinia / Router / i18n / Element Plus 并隐藏首屏 loading。
+ */
 import App from './App.vue';
 import router from './router';
 import pinia from './store';

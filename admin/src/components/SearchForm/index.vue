@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 列表页通用查询表单外壳：统一搜索与重置按钮布局及事件约定。
+ */
 defineOptions({ name: 'SearchForm' });
 
 const emit = defineEmits<{

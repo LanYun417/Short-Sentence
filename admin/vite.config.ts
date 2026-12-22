@@ -1,3 +1,6 @@
+/**
+ * Vite 构建配置：固定 5173 端口、代理 /api 与 /static 到后端及打包分包。
+ */
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, loadEnv } from 'vite';

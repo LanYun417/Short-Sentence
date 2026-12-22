@@ -1,3 +1,6 @@
+/**
+ * menuCache 单测：菜单数据存取、清空与 5 分钟 TTL 过期。
+ */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearMenuCache, getMenuCache, setMenuCache } from '@/utils/menuCache';

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 侧边栏容器：渲染菜单树并保持折叠态与当前路由选中态同步。
+ */
 import { useAppStore } from '@/store/modules/app';
 import { useUserStore } from '@/store/modules/user';
 import SidebarItem from './SidebarItem.vue';

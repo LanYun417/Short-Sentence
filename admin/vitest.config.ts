@@ -1,3 +1,6 @@
+/**
+ * Vitest 配置：路径别名与样式导入 stub，供前端单元测试使用。
+ */
 import { fileURLToPath, URL } from 'node:url';
 
 import AutoImport from 'unplugin-auto-import/vite';

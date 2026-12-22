@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 侧边栏菜单项：递归渲染多级菜单并解析路由路径。
+ */
 import type { MenuNode } from '@/types/api';
 
 defineOptions({ name: 'SidebarItem' });

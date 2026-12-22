@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 顶部多标签导航：打开 / 关闭 / 刷新 / 固定标签页及右键菜单。
+ */
 import { useTagsViewStore, type TagView } from '@/store/modules/tagsView';
 
 defineOptions({ name: 'TagsView' });

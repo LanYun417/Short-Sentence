@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 顶栏用户头像下拉：个人中心、修改密码、主题色、全屏与退出登录。
+ */
 import { ElMessageBox } from '@/utils/element';
 // 注意：bi-layout-sidebar / bi-layout-sidebar-reverse 是「侧边栏折叠」的方向图标，
 // 已被 Navbar 的侧边栏开关使用。全屏切换使用 bi-fullscreen（进入全屏）与

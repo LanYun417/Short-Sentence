@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * 图标选择器：滚动加载可选图标并支持选中回调，供菜单等配置挑选图标。
+ */
 import glyphs from 'bootstrap-icons/font/bootstrap-icons.json';
 import { useResponsiveSize } from '@/composables/useResponsiveSize';
 
