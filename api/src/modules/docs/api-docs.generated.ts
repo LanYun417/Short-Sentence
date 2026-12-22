@@ -6494,6 +6494,32 @@ export const API_DOCS: ApiDocGroup[] = [
       },
       {
         "method": "PUT",
+        "path": "/api/client-users/:id/ai-quota",
+        "summary": "设置单用户专属每日 AI 额度（null = 清除专属、跟随全局；0 = 禁用该用户的 AI 调用）。 用户下次查询额度或调用 AI 时立即生效，无需清 Redis 计数（用量仍按当日累计）",
+        "permission": [
+          "client:user:edit"
+        ],
+        "isPublic": false,
+        "action": "客户端用户 · 设置 AI 额度",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "1"
+          }
+        ],
+        "examples": {
+          "curl": "curl -X PUT \"http://localhost:3000/api/client-users/1/ai-quota\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "pathParams": {
+            "id": "1"
+          }
+        }
+      },
+      {
+        "method": "PUT",
         "path": "/api/client-users/:id/password",
         "summary": "重置密码（同时强制下线）",
         "permission": [
@@ -10509,12 +10535,21 @@ export const API_DOCS: ApiDocGroup[] = [
                 "advanced": "示例值"
               }
             ]
+          },
+          {
+            "name": "dailyQuota",
+            "in": "body",
+            "type": "number",
+            "required": false,
+            "description": "客户端用户每日 AI 调用次数（1 ~ 100000）；不传则保持原值。",
+            "example": 1
           }
         ],
         "examples": {
-          "curl": "curl -X PUT \"http://localhost:3000/api/ai-settings\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"models\": []\n    }'",
+          "curl": "curl -X PUT \"http://localhost:3000/api/ai-settings\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"models\": [],\n      \"dailyQuota\": 1\n    }'",
           "requestBody": {
-            "models": []
+            "models": [],
+            "dailyQuota": 1
           }
         }
       }

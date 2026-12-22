@@ -17,7 +17,7 @@ import {
   type ClientUserDetail,
   type ClientUserItem,
 } from './client-users.service.js';
-import { ClientUserResetPasswordDto, ClientUserStatusDto, GrantSentenceCardDto } from './dto.js';
+import { ClientUserAiQuotaDto, ClientUserResetPasswordDto, ClientUserStatusDto, GrantSentenceCardDto } from './dto.js';
 import { GamifyService, type GamifyOverview } from '../client/gamify/gamify.service.js';
 import {
   SentenceCardService,
@@ -95,6 +95,18 @@ export class ClientUsersController {
   @RequirePermissions('client:user:query')
   getAiQuota(@Param() params: IdParamDto): Promise<AiQuotaUsage> {
     return this.aiQuota.usage(params.id);
+  }
+
+  /**
+   * 设置单用户专属每日 AI 额度（null = 清除专属、跟随全局；0 = 禁用该用户的 AI 调用）。
+   * 用户下次查询额度或调用 AI 时立即生效，无需清 Redis 计数（用量仍按当日累计）。
+   */
+  @Put(':id/ai-quota')
+  @RequirePermissions('client:user:edit')
+  @OperationLog('客户端用户', '设置 AI 额度')
+  async setAiQuota(@Param() params: IdParamDto, @Body() dto: ClientUserAiQuotaDto): Promise<ResponseEnvelope<null>> {
+    await this.clientUsers.setAiQuota(params.id, dto.dailyQuota ?? null);
+    return { __raw: true, data: null, message: '已保存' };
   }
 
   /** 成长概览（XP / 等级 / 成就 / 场景地图）——与客户端个人中心「成长」同源。 */

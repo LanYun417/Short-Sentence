@@ -160,6 +160,15 @@ export class UpdateAiSettingsDto {
   @ValidateNested({ each: true })
   @Type(() => SaveAiModelDto)
   models!: SaveAiModelDto[];
+
+  /** 客户端用户每日 AI 调用次数（1 ~ 100000）；不传则保持原值。 */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  dailyQuota?: number;
 }
 
 /** 测试连通性入参（可选：直接传一个未保存的模型配置；不传则按 id 或默认文本模型测）。 */

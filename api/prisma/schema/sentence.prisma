@@ -48,6 +48,8 @@ model ClientUser {
   wechatUnionid     String?   @map("wechat_unionid") @db.VarChar(64)
   /// 注销时间（软删；非空表示已注销，令牌与微信登录均失效）
   deletedAt         DateTime? @map("deleted_at")
+  /// 专属每日 AI 额度（null = 跟随全局配置；0 表示禁用该用户的 AI 调用）
+  dailyAiQuota      Int?      @map("daily_ai_quota") @db.Int
 
   // 答题记录 / 收藏 / 打卡不声明 Prisma 关系：与 sys_user.dept_id 的哨兵约定一致，
   // 一律按 userId 显式查询（见 base.prisma「哨兵值约定」），删除用户时由业务层清理。

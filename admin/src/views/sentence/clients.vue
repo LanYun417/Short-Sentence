@@ -20,6 +20,7 @@ import {
   getClientUserSentenceCardsApi,
   grantClientUserSentenceCardApi,
   resetClientUserPasswordApi,
+  setClientUserAiQuotaApi,
   setClientUserStatusApi,
 } from '@/api/client-user';
 import { useTable } from '@/composables/useTable';
@@ -123,6 +124,9 @@ function reasonLabel(code: string): string {
 
 /** 今日 AI 额度用量（与客户端每日额度同一数据源）。 */
 const aiQuota = ref<AiQuotaUsage | null>(null);
+/** 单用户专属额度编辑态（null = 跟随全局；0 = 禁用）。 */
+const quotaEdit = ref<number | null>(null);
+const quotaSaving = ref(false);
 
 /** 成长概览（对应客户端个人中心「成长」Tab）。 */
 const growth = ref<ClientUserGrowth | null>(null);
@@ -225,8 +229,10 @@ async function handleDetail(row: ClientUserItem): Promise<void> {
   missingExpanded.value = false;
   grantingIds.value = new Set();
   aiQuota.value = null;
+  quotaEdit.value = null;
   try {
     detail.value = await getClientUserDetailApi(row.id);
+    quotaEdit.value = detail.value.dailyAiQuota;
   } finally {
     detailLoading.value = false;
   }
@@ -235,6 +241,27 @@ async function handleDetail(row: ClientUserItem): Promise<void> {
   void loadCards(row.id);
   void loadMissingCards(row.id);
   void loadAiQuota(row.id);
+}
+
+/** 保存单用户专属额度：null 表示清除专属、跟随全局。 */
+async function saveQuota(): Promise<void> {
+  const target = detail.value;
+  const value = quotaEdit.value;
+  if (!target) return;
+  if (value !== null && (!Number.isInteger(value) || value < 0 || value > 100000)) {
+    ElMessage.warning('额度须为 0 ~ 100000 的整数，或留空跟随全局');
+    return;
+  }
+  quotaSaving.value = true;
+  try {
+    await setClientUserAiQuotaApi(target.id, value);
+    ElMessage.success(value === null ? '已清除专属额度，跟随全局配置' : '已保存，下次调用即生效');
+    // 重新取详情与用量：limit 可能刚被改动
+    void loadAiQuota(target.id);
+    detail.value = await getClientUserDetailApi(target.id);
+  } finally {
+    quotaSaving.value = false;
+  }
 }
 
 /* ------------------------------ 补发漏签句签 ------------------------------ */
@@ -572,6 +599,31 @@ onMounted(() => {
               <span v-else class="text-gray-400">—</span>
             </el-descriptions-item>
           </el-descriptions>
+
+          <div class="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/50">
+            <span class="text-sm font-medium">专属 AI 额度</span>
+            <el-input-number
+              v-model="quotaEdit"
+              :min="0"
+              :max="100000"
+              :step="1"
+              step-strictly
+              controls-position="right"
+              class="w-40"
+              placeholder="留空跟随全局"
+              aria-label="专属每日 AI 额度"
+            />
+            <span class="text-xs text-gray-500">留空 = 跟随全局；0 = 禁用该用户的 AI 调用</span>
+            <el-button
+              v-permission="'client:user:edit'"
+              size="small"
+              type="primary"
+              :loading="quotaSaving"
+              @click="saveQuota"
+            >
+              保存额度
+            </el-button>
+          </div>
 
           <p class="mb-2 mt-4 text-sm font-medium">最近答题</p>
           <el-table :data="detail.recentAnswers" border size="small" max-height="260">

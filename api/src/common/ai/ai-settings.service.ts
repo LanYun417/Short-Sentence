@@ -10,14 +10,15 @@
  */
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { config } from '../config/config.js';
 import { clearLegacyAiConfig, loadAiSettings, saveAiModels, type AiSettings } from './ai.config.js';
 
 @Injectable()
 export class AiSettingsService implements OnModuleInit {
   private readonly logger = new Logger(AiSettingsService.name);
 
-  /** 当前生效快照（初值为空列表，启动时 reload 会从库填充）。 */
-  private snapshot: AiSettings = { models: [] };
+  /** 当前生效快照（初值为空列表 + 环境变量默认额度，启动时 reload 会从库填充）。 */
+  private snapshot: AiSettings = { models: [], dailyQuota: config.ai.dailyQuota };
 
   constructor(private readonly prisma: PrismaService) {}
 

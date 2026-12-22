@@ -533,7 +533,8 @@ export const ClientUserScalarFieldEnum = {
   updatedAt: 'updatedAt',
   wechatOpenid: 'wechatOpenid',
   wechatUnionid: 'wechatUnionid',
-  deletedAt: 'deletedAt'
+  deletedAt: 'deletedAt',
+  dailyAiQuota: 'dailyAiQuota'
 } as const
 
 export type ClientUserScalarFieldEnum = (typeof ClientUserScalarFieldEnum)[keyof typeof ClientUserScalarFieldEnum]

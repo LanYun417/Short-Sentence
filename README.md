@@ -175,7 +175,7 @@ npm run dev -- --client     # 再加用户端 Web :3001
 - 鉴权：后台走 `sys_user` + `tokenType=admin` + RBAC/数据权限；客户端走 `client_user` + `tokenType=client`，两套彻底隔离，黑名单也带 scope。
 - Prisma：目录式 schema 按文件名字典序合并，首行 `// use prisma-next`；列名 snake_case；`///` 注释经 `prisma:comments` 落库。
 - 新增 `@Injectable()` 服务必须登记到 `providers` / `exports`，跨模块共用放全局 `CommonModule`；漏登记只有启动或 e2e 会暴露。
-- AI：Provider 与业务解耦，Semaphore + 指数退避，调用落 `ai_call_log`；`AiBudgetService` 双闸预算，超额不写日志；默认每人每日额度 `10` 次（环境变量 `AI_DAILY_QUOTA`）。
+- AI：Provider 与业务解耦，Semaphore + 指数退避，调用落 `ai_call_log`；`AiBudgetService` 双闸预算，超额不写日志。每人每日额度默认 `10` 次（环境变量 `AI_DAILY_QUOTA` 兜底），**后台「系统管理 → AI 设置」可直接改全局额度**（写 `sys_config` 的 `ai.dailyQuota`，保存后立即生效）；「用户管理 → 详情」可给单个用户设置**专属额度**（null 跟随全局 / 0 禁用），专属优先于全局。
 - 定时任务统一在 `modules/task/task.registry.ts` 注册（含执行体、cron、启停），后台「定时任务」页可见；新增端点后必须执行 `npm run docs:gen`。
 - 启动级验证：`npm run build` 后用 `Test.createTestingModule({ imports: [AppModule] }).compile()` 抓依赖注入错误；真实库冒烟用 dist 手工 new Service。
 
@@ -208,18 +208,18 @@ npm run dev -- --client     # 再加用户端 Web :3001
 
 以 `api/.env.example` 为唯一模板，高频项：
 
-| 变量                                                          | 说明                                                       |
-| ------------------------------------------------------------- | ---------------------------------------------------------- |
-| `PORT`                                                        | 后端端口，固定 `3000`                                      |
-| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | MySQL 连接（`DATABASE_URL` 可整体覆盖）                    |
-| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`                    | 必填且互不相同                                             |
-| `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN`            | 默认 `2h` / `7d`                                           |
-| `SEED_ADMIN_PASSWORD`                                         | 种子超管口令，生产必须显式设置                             |
-| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD`                | 留空 `REDIS_HOST` 视为不启用并降级                         |
-| `CORS_ORIGIN` / `UPLOAD_ALLOWED_REFERERS`                     | 含 admin `:5173` 与 client-web `:3001`，图片防盗链依赖后者 |
-| `AI_DAILY_QUOTA`                                              | 每人每日 AI 调用额度，默认 `10`                            |
-| `UPLOAD_DIR` / `WEB_DIST_DIR`                                 | 上传与前端同源托管目录（相对 `api/`）                      |
-| `LOG_*` / `IP2REGION_DB_PATH` / `NET_DEV_PATH`                | 日志、IP 归属地、网卡统计（详见 `.env.example`）           |
+| 变量                                                          | 说明                                                                     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `PORT`                                                        | 后端端口，固定 `3000`                                                    |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | MySQL 连接（`DATABASE_URL` 可整体覆盖）                                  |
+| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`                    | 必填且互不相同                                                           |
+| `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN`            | 默认 `2h` / `7d`                                                         |
+| `SEED_ADMIN_PASSWORD`                                         | 种子超管口令，生产必须显式设置                                           |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD`                | 留空 `REDIS_HOST` 视为不启用并降级                                       |
+| `CORS_ORIGIN` / `UPLOAD_ALLOWED_REFERERS`                     | 含 admin `:5173` 与 client-web `:3001`，图片防盗链依赖后者               |
+| `AI_DAILY_QUOTA`                                              | 每人每日 AI 调用额度兜底值，默认 `10`；后台「AI 设置」可改（优先级更高） |
+| `UPLOAD_DIR` / `WEB_DIST_DIR`                                 | 上传与前端同源托管目录（相对 `api/`）                                    |
+| `LOG_*` / `IP2REGION_DB_PATH` / `NET_DEV_PATH`                | 日志、IP 归属地、网卡统计（详见 `.env.example`）                         |
 
 ## 部署
 

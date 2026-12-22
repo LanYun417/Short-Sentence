@@ -93,6 +93,8 @@ export interface ClientUserItem {
   favoriteCount: number;
   /** 当前连续打卡天数 */
   streak: number;
+  /** 专属每日 AI 额度（null = 跟随全局；0 = 禁用） */
+  dailyAiQuota: number | null;
 }
 
 /** 详情（含最近答题）。 */
@@ -155,6 +157,7 @@ export class ClientUsersService {
           signature: true,
           lastLoginAt: true,
           createdAt: true,
+          dailyAiQuota: true,
         },
       }),
       this.prisma.clientUser.count({ where }),
@@ -176,6 +179,7 @@ export class ClientUsersService {
         signature: row.signature,
         lastLoginAt: row.lastLoginAt,
         createdAt: row.createdAt,
+        dailyAiQuota: row.dailyAiQuota,
         answerCount: stat?.answerCount ?? 0,
         correctCount: stat?.correctCount ?? 0,
         favoriteCount: stat?.favoriteCount ?? 0,
@@ -301,6 +305,7 @@ export class ClientUsersService {
         signature: true,
         lastLoginAt: true,
         createdAt: true,
+        dailyAiQuota: true,
       },
     });
     if (!row) {
@@ -336,6 +341,7 @@ export class ClientUsersService {
       signature: row.signature,
       lastLoginAt: row.lastLoginAt,
       createdAt: row.createdAt,
+      dailyAiQuota: row.dailyAiQuota,
       answerCount: stat?.answerCount ?? 0,
       correctCount: stat?.correctCount ?? 0,
       favoriteCount: stat?.favoriteCount ?? 0,
@@ -360,6 +366,22 @@ export class ClientUsersService {
     await this.prisma.clientUser.update({
       where: { id: BigInt(id) },
       data: { status },
+    });
+  }
+
+  /**
+   * 设置单用户专属每日 AI 额度。
+   * null = 清除专属额度（回到全局）；0 = 禁用该用户 AI 调用。
+   * 当日已用次数不清零：提额后立即可多用，降额后若已超新上限则当日剩余为 0。
+   */
+  async setAiQuota(id: number, limit: number | null): Promise<void> {
+    if (limit !== null && (!Number.isInteger(limit) || limit < 0 || limit > 100_000)) {
+      throw AppException.badRequest('额度须为 0 ~ 100000 的整数，或留空跟随全局');
+    }
+    await this.ensureExists(id);
+    await this.prisma.clientUser.update({
+      where: { id: BigInt(id) },
+      data: { dailyAiQuota: limit },
     });
   }
 

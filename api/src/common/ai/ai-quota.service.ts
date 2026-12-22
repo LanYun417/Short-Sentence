@@ -14,8 +14,9 @@
  */
 import { Injectable, Logger } from '@nestjs/common';
 import { AppException } from '../exception/app.exception.js';
-import { config } from '../config/config.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
 import { RedisService } from '../redis/redis.service.js';
+import { AiSettingsService } from './ai-settings.service.js';
 
 /** 额度键前缀。 */
 const QUOTA_KEY_PREFIX = 'ai:quota:';
@@ -42,7 +43,11 @@ export interface AiQuotaUsage {
 export class AiQuotaService {
   private readonly logger = new Logger(AiQuotaService.name);
 
-  constructor(private readonly redis: RedisService) {}
+  constructor(
+    private readonly redis: RedisService,
+    private readonly prisma: PrismaService,
+    private readonly aiSettings: AiSettingsService,
+  ) {}
 
   /**
    * 扣一次额度；超限抛 429。
@@ -53,7 +58,7 @@ export class AiQuotaService {
    * @param feature 触发特征（expand / word_root / word_lookup），仅用于日志与后续分池
    */
   async consume(userId: number, feature: string): Promise<void> {
-    const limit = this.resolveLimit();
+    const limit = await this.resolveLimit(userId);
     const key = this.keyOf(userId);
     const used = await this.currentUsed(key);
     if (used >= limit) {
@@ -76,7 +81,7 @@ export class AiQuotaService {
 
   /** 今日用量（给客户端展示「剩余 N 次」）。 */
   async usage(userId: number): Promise<AiQuotaUsage> {
-    const limit = this.resolveLimit();
+    const limit = await this.resolveLimit(userId);
     const used = await this.currentUsed(this.keyOf(userId));
     return {
       used,
@@ -87,11 +92,29 @@ export class AiQuotaService {
   }
 
   /**
-   * 额度来源。当前统一走配置；**后续做会员时只改这里**（按 userId 查等级返回不同上限），
-   * 用量计数不用动——用户当天升级，剩余额度自然变大。
+   * 额度来源：单用户专属（client_user.daily_ai_quota）优先，否则用全局配置。
+   *
+   * 全局值来自 AiSettingsService 的运行时快照（sys_config `ai.dailyQuota` 优先、
+   * 环境变量 `AI_DAILY_QUOTA` 兜底），后台改完立即 reload 生效，无需重启进程。
+   * 专属值为 null 表示跟随全局；0 是合法值（后台禁用某用户的 AI 调用）。
+   * 查库失败时降级到全局额度（fail-open，不让额度服务拖垮 AI 功能）。
    */
-  private resolveLimit(): number {
-    return config.ai.dailyQuota;
+  private async resolveLimit(userId: number): Promise<number> {
+    const global = this.aiSettings.current.dailyQuota;
+    try {
+      const row = await this.prisma.clientUser.findUnique({
+        where: { id: BigInt(userId) },
+        select: { dailyAiQuota: true },
+      });
+      if (row?.dailyAiQuota !== null && row?.dailyAiQuota !== undefined) {
+        return row.dailyAiQuota;
+      }
+    } catch (error) {
+      this.logger.warn(
+        `[AiQuota] 读取专属额度失败，回落全局额度 userId=${userId}：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+    return global;
   }
 
   /** 读取今日已用次数（Redis 不可用按 0 处理 = 放行）。 */

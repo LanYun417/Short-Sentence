@@ -2,7 +2,7 @@
  * 客户端用户管理 DTO。
  */
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import {
   PASSWORD_COMPLEXITY_MESSAGE,
   PASSWORD_COMPLEXITY_REGEX,
@@ -10,6 +10,21 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from '../../common/auth/password-policy.js';
+
+/**
+ * 设置单用户专属每日 AI 额度。
+ * `dailyQuota` 传 null = 清除专属额度（回到全局配置）；0 = 禁用该用户的 AI 调用；
+ * 1 ~ 100000 = 专属额度。用 class-transformer 把空字符串转 null，方便前端清空输入。
+ */
+export class ClientUserAiQuotaDto {
+  // null 表示清除专属额度：跳过数值校验；数字走 0 ~ 100000 校验
+  @ValidateIf((_obj, value) => value !== null && value !== undefined)
+  @Type(() => Number)
+  @IsInt({ message: '额度必须为整数' })
+  @Min(0)
+  @Max(100_000)
+  dailyQuota!: number | null;
+}
 
 /** 设置状态。 */
 export class ClientUserStatusDto {

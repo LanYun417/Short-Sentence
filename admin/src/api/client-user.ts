@@ -32,6 +32,11 @@ export function getClientUserAiQuotaApi(id: number): Promise<AiQuotaUsage> {
   return get<AiQuotaUsage>(`/client-users/${id}/ai-quota`);
 }
 
+/** 设置单用户专属每日 AI 额度（null = 清除专属、跟随全局；0 = 禁用） */
+export function setClientUserAiQuotaApi(id: number, dailyQuota: number | null): Promise<null> {
+  return put<null>(`/client-users/${id}/ai-quota`, { dailyQuota });
+}
+
 /**
  * 导出客户端用户 CSV（流式；筛选与列表共用同一套条件）。
  *

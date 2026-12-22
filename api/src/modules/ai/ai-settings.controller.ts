@@ -12,7 +12,7 @@ import { OperationLog } from '../../common/log/operation-log.decorator.js';
 import { AppException } from '../../common/exception/app.exception.js';
 import { type ResponseEnvelope } from '../../common/http/response.interceptor.js';
 import { AiSettingsService } from '../../common/ai/ai-settings.service.js';
-import { saveAiModels, toModelViews, type AiModelView } from '../../common/ai/ai.config.js';
+import { saveAiDailyQuota, saveAiModels, toModelViews, type AiModelView } from '../../common/ai/ai.config.js';
 import {
   type AdvancedAiConfig,
   type AiModelConfig,
@@ -33,6 +33,8 @@ export interface AiSettingsView {
   defaultTextModelId: string | null;
   /** 当前生效的「生图」用途模型 id（没有则 null） */
   defaultImageModelId: string | null;
+  /** 客户端用户每日 AI 调用次数（后台可改，立即生效） */
+  dailyQuota: number;
 }
 
 @Controller('ai-settings')
@@ -51,6 +53,7 @@ export class AiSettingsController {
       models: toModelViews(settings.models),
       defaultTextModelId: settings.models.find((m) => m.purpose === 'text' && m.enabled)?.id ?? null,
       defaultImageModelId: settings.models.find((m) => m.purpose === 'image' && m.enabled)?.id ?? null,
+      dailyQuota: settings.dailyQuota,
     };
   }
 
@@ -94,6 +97,10 @@ export class AiSettingsController {
       throw AppException.badRequest('至少需要一个启用的「生文」用途模型');
     }
     await saveAiModels(this.prisma, models);
+    if (dto.dailyQuota !== undefined) {
+      await saveAiDailyQuota(this.prisma, dto.dailyQuota);
+    }
+    // 刷新运行时快照：模型与额度都在下一次调用时立即生效，无需重启
     await this.aiSettings.reload();
     return { __raw: true, data: null, message: '已保存' };
   }

@@ -8,6 +8,8 @@
 export const AI_CONFIG_KEYS = {
   /** AI 模型列表（JSON 数组，多模型配置的唯一事实源） */
   models: 'ai.models',
+  /** 客户端用户每日 AI 调用次数（数字字符串；缺键时回落环境变量 AI_DAILY_QUOTA） */
+  dailyQuota: 'ai.dailyQuota',
 } as const;
 
 /** 旧版单模型/NIM 通道键（仅迁移用；键名即老库原值）。 */
@@ -29,6 +31,7 @@ export const LEGACY_AI_CONFIG_KEYS = {
 /** 配置项的中文名（写库时作为 config_name）。 */
 export const AI_CONFIG_NAMES: Record<string, string> = {
   [AI_CONFIG_KEYS.models]: 'AI 模型列表',
+  [AI_CONFIG_KEYS.dailyQuota]: '客户端每日 AI 额度',
   [LEGACY_AI_CONFIG_KEYS.apiKey]: '旧版 API Key',
   [LEGACY_AI_CONFIG_KEYS.baseUrl]: '旧版 API 地址',
   [LEGACY_AI_CONFIG_KEYS.textModel]: '旧版生文模型',

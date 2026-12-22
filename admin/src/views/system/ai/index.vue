@@ -61,6 +61,9 @@ const { tableHeight } = useTablePage();
 
 const loading = ref(false);
 const saving = ref(false);
+/** 客户端用户每日 AI 额度（独立保存，避免为了改额度必须带着模型列表整表提交） */
+const dailyQuota = ref(10);
+const quotaSaving = ref(false);
 /** 正在测试的模型 id（空 = 无） */
 const testingId = ref('');
 /** 全量模型（未过滤） */
@@ -143,6 +146,7 @@ async function load(): Promise<void> {
   try {
     const data = await getAiSettingsApi();
     allModels.value = data.models;
+    dailyQuota.value = data.dailyQuota;
   } finally {
     loading.value = false;
   }
@@ -188,6 +192,23 @@ async function persist(models: SaveAiModel[]): Promise<void> {
     await load();
   } finally {
     saving.value = false;
+  }
+}
+
+/** 单独保存每日额度：带上当前模型列表整表提交（后端以 models 为唯一事实源）。 */
+async function saveQuota(): Promise<void> {
+  const value = dailyQuota.value;
+  if (!Number.isInteger(value) || value < 1 || value > 100000) {
+    ElMessage.warning('每日额度须为 1 ~ 100000 的整数');
+    return;
+  }
+  quotaSaving.value = true;
+  try {
+    await saveAiSettingsApi({ models: allModels.value.map((m) => rowToSaveModel(m)), dailyQuota: value });
+    ElMessage.success('已保存，所有用户下一次调用即生效');
+    await load();
+  } finally {
+    quotaSaving.value = false;
   }
 }
 
@@ -340,6 +361,31 @@ onMounted(() => {
         </el-select>
       </el-form-item>
     </SearchForm>
+
+    <el-card shadow="never" class="table-page__card mb-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <div>
+          <div class="text-[15px] font-semibold text-ink">客户端每日 AI 额度</div>
+          <div class="mt-0.5 text-xs text-gray-500">
+            每位客户端用户每天可调用的 AI 次数（造句 / 词根拆解 /
+            词根词典实时解析）。保存后立即生效；单用户在「用户管理」里可单独覆盖。
+          </div>
+        </div>
+        <el-input-number
+          v-model="dailyQuota"
+          :min="1"
+          :max="100000"
+          :step="1"
+          step-strictly
+          controls-position="right"
+          class="w-40"
+          aria-label="每日 AI 额度"
+        />
+        <el-button v-permission="'system:ai:edit'" type="primary" :loading="quotaSaving" @click="saveQuota">
+          保存额度
+        </el-button>
+      </div>
+    </el-card>
 
     <el-card shadow="never" class="table-page__card">
       <div class="table-page__toolbar mb-3 flex flex-wrap items-center justify-between gap-2">

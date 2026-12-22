@@ -1030,6 +1030,8 @@ export interface AiSettings {
   defaultTextModelId: string | null;
   /** 当前生效的生图模型 id */
   defaultImageModelId: string | null;
+  /** 客户端用户每日 AI 调用次数（后台可改，立即生效） */
+  dailyQuota: number;
 }
 
 /** AI 高级参数（与后端 AdvancedAiConfig 同构） */
@@ -1065,6 +1067,8 @@ export interface SaveAiModel {
 /** 保存 AI 设置入参（整表提交模型列表） */
 export interface SaveAiSettingsPayload {
   models: SaveAiModel[];
+  /** 客户端用户每日 AI 调用次数；不传则保持原值 */
+  dailyQuota?: number;
 }
 
 /** AI 连通性测试结果 */
@@ -1163,6 +1167,8 @@ export interface ClientUserItem {
   correctCount: number;
   favoriteCount: number;
   streak: number;
+  /** 专属每日 AI 额度：null = 跟随全局；0 = 禁用该用户的 AI 调用 */
+  dailyAiQuota: number | null;
 }
 
 /** 客户端用户最近答题 */

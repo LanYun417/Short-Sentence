@@ -11779,6 +11779,58 @@ export const OPENAPI_DOC: Record<string, unknown> = {
             "bearerAuth": []
           }
         ]
+      },
+      "put": {
+        "tags": [
+          "客户端用户"
+        ],
+        "summary": "设置单用户专属每日 AI 额度（null = 清除专属、跟随全局；0 = 禁用该用户的 AI 调用）。 用户下次查询额度或调用 AI 时立即生效，无需清 Redis 计数（用量仍按当日累计）",
+        "operationId": "put__api_client_users__id_ai_quota",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "路径参数 id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/client-users/{id}/growth": {
@@ -24704,6 +24756,11 @@ export const OPENAPI_DOC: Record<string, unknown> = {
               "$ref": "#/components/schemas/SaveAiModelDto"
             },
             "example": []
+          },
+          "dailyQuota": {
+            "type": "number",
+            "description": "客户端用户每日 AI 调用次数（1 ~ 100000）；不传则保持原值。",
+            "example": 1
           }
         },
         "required": [
