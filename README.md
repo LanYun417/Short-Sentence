@@ -191,18 +191,18 @@ npm run dev -- --client     # 再加用户端 Web :3001
 
 ## 常用脚本
 
-| 位置              | 命令                                                                                                                  | 说明                                 |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| 根                | `npm run dev` / `npm run dev -- --client`                                                                             | 有序启动后端 + admin（+ 用户端 Web） |
-| 根                | `npm run lint` / `format:check` / `stylelint`                                                                         | 全仓规范检查                         |
-| 根                | `npm run guard:deps` / `guard:imports` / `guard:locale` / `guard:scrollbar` / `guard:components` / `guard:migrations` | 工程门禁                             |
-| 根                | `npm run check:miniapp` / `db:backup` / `db:drill`                                                                    | 小程序自检 / 数据库备份与恢复演练    |
-| `api/`            | `npm run typecheck` / `lint` / `test` / `test:e2e`                                                                    | 后端检查（e2e 需本地 MySQL + Redis） |
-| `api/`            | `migrate:deploy` / `migrate:status` / `prisma:diff:check` / `prisma:comments` / `docs:gen`                            | 迁移、结构门禁、注释同步、接口文档   |
-| `admin/`          | `npm run type-check` / `test` / `build`                                                                               | 后台检查与构建                       |
-| `client-web/`     | `npm run type-check` / `test` / `build`                                                                               | 用户端检查与构建                     |
-| `client-miniapp/` | `npm run type-check` / `check`                                                                                        | 小程序检查                           |
-| `client-android/` | `flutter analyze` / `flutter test` / `flutter build apk`                                                              | Android 检查与打包                   |
+| 位置              | 命令                                                                                                                                     | 说明                                 |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| 根                | `npm run dev` / `npm run dev -- --client`                                                                                                | 有序启动后端 + admin（+ 用户端 Web） |
+| 根                | `npm run lint` / `format:check` / `stylelint`                                                                                            | 全仓规范检查                         |
+| 根                | `npm run guard:deps` / `guard:imports` / `guard:locale` / `guard:scrollbar` / `guard:components` / `guard:comments` / `guard:migrations` | 工程门禁                             |
+| 根                | `npm run check:miniapp` / `db:backup` / `db:drill`                                                                                       | 小程序自检 / 数据库备份与恢复演练    |
+| `api/`            | `npm run typecheck` / `lint` / `test` / `test:e2e`                                                                                       | 后端检查（e2e 需本地 MySQL + Redis） |
+| `api/`            | `migrate:deploy` / `migrate:status` / `prisma:diff:check` / `prisma:comments` / `docs:gen`                                               | 迁移、结构门禁、注释同步、接口文档   |
+| `admin/`          | `npm run type-check` / `test` / `build`                                                                                                  | 后台检查与构建                       |
+| `client-web/`     | `npm run type-check` / `test` / `build`                                                                                                  | 用户端检查与构建                     |
+| `client-miniapp/` | `npm run type-check` / `check`                                                                                                           | 小程序检查                           |
+| `client-android/` | `flutter analyze` / `flutter test` / `flutter build apk`                                                                                 | Android 检查与打包                   |
 
 ## 环境变量
 
@@ -231,14 +231,15 @@ npm run dev -- --client     # 再加用户端 Web :3001
 
 ## CI 与提交前自检
 
-`.github/workflows/ci.yml` 覆盖：`guards`（格式 / lint / 依赖基线 / 导入追踪 / 语言包 / 滚动条）、`api`（类型 / lint / 单测 / 迁移 / 结构 diff / 注释 / e2e）、`web`、`client`、`miniapp`、`android`、镜像构建与 compose 冒烟。
+`.github/workflows/ci.yml` 覆盖：`guards`（格式 / lint / 依赖基线 / 导入追踪 / 语言包 / 滚动条 / 注释规范）、`api`（类型 / lint / 单测 / 迁移 / 结构 diff / 注释 / e2e）、`web`、`client`、`miniapp`、`android`、镜像构建与 compose 冒烟。
 
 推送前建议本地跑：
 
 ```bash
 npm run format:check && npm run lint && npm run stylelint
 npm run guard:deps && npm run guard:imports && npm run guard:locale \
-  && npm run guard:scrollbar && npm run guard:components && npm run guard:migrations
+  && npm run guard:scrollbar && npm run guard:components && npm run guard:comments \
+  && npm run guard:migrations
 (cd api && npm run typecheck && npm run lint && npm run test && npm run test:e2e)
 (cd admin && npm run type-check && npm run test)
 (cd client-web && npm run type-check && npm run test)
@@ -259,6 +260,8 @@ npm run guard:deps && npm run guard:imports && npm run guard:locale \
 **Q：端口冲突？** api `3000`、admin `5173`、client-web `3001` 均固定并 `strictPort`；改端口须同步 `api/.env` 的 `CORS_ORIGIN` 与 `UPLOAD_ALLOWED_REFERERS`，以及前端 proxy 目标。
 
 **Q：admin 改样式后门禁失败？** 纵向滚动必须用 `el-scrollbar`，弹窗用 `BasicDialog`，分页用 `Pagination`；门禁为 `guard:scrollbar` / `guard:components`。
+
+**Q：注释门禁失败？** 新源码文件缺文件头职责说明（`.vue` 写在 `<script>` 内第一行，`.dart` / `.prisma` 用 `///`），或 `//` 后少了空格；门禁为 `guard:comments`，规则见 `scripts/check-comment-style.mjs` 文件头。
 
 **Q：Nuxt 构建通过但类型报错？** `nuxt build` 不做类型检查，必须单独跑 `npm run type-check`。
 

@@ -19,6 +19,7 @@
     "guard:locale": "node scripts/check-locale-keys.mjs",
     "guard:scrollbar": "node scripts/check-native-scrollbar.mjs",
     "guard:components": "node scripts/check-wrapped-components.mjs",
+    "guard:comments": "node scripts/check-comment-style.mjs",
     "guard:migrations": "npm --prefix api run prisma:migrations:check",
     "check:miniapp": "npm --prefix client-miniapp run check",
     "db:backup": "node scripts/db-backup.mjs",
