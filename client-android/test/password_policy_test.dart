@@ -1,7 +1,8 @@
+/// 口令长度口径：前端只做前置提示与按钮禁用，后端仍是唯一权威。
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_android/config/password_policy.dart';
 
-/// 口令长度口径：前端只做前置提示与按钮禁用，后端仍是唯一权威。
 void main() {
   group('口令长度口径', () {
     test('边界：下限与上限包含，越界拒绝', () {

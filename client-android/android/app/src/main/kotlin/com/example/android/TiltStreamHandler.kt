@@ -1,3 +1,6 @@
+/**
+ * 倾斜角事件流桥接：将设备姿态变化经 EventChannel 推送给 Flutter。
+ */
 package com.example.android
 
 import android.content.Context

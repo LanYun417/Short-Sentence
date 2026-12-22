@@ -1,3 +1,6 @@
+/**
+ * 图片选择原生桥：调起系统相册并把选中的图片路径回传给 Flutter。
+ */
 package com.example.android
 
 import android.app.Activity

@@ -1,3 +1,6 @@
+/**
+ * 外部链接原生桥：通过系统 Intent 打开外部 URL。
+ */
 package com.example.android
 
 import android.app.Activity

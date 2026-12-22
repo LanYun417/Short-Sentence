@@ -1,3 +1,6 @@
+/**
+ * 陀螺仪事件流桥接：将 Android 传感器读数经 EventChannel 推送给 Flutter。
+ */
 package com.example.android
 
 import android.content.Context

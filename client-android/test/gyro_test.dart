@@ -1,3 +1,4 @@
+/// GyroTilt 单测：摇动累积位移与停止后回落。
 import 'package:flutter_test/flutter_test.dart';
 import 'package:client_android/state/gyro.dart';
 

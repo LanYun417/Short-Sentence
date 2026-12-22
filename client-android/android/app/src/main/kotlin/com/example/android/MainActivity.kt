@@ -1,3 +1,6 @@
+/**
+ * Flutter 宿主 Activity：应用入口与插件注册。
+ */
 package com.example.android
 
 import android.content.Intent

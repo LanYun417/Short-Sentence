@@ -1,3 +1,10 @@
+/// 周学习报告海报：把「这一周攒下了什么」变成一张能发出去的图。
+///
+/// 复用句签海报的分享桥（`short_sentence/share` 的 shareImage / saveImage）：
+/// 项目「零新增运行时依赖」硬约束，原生 ACTION_SEND + MediaStore 已够用，
+/// 不再引 share 包。海报固定浅色（不跟随深色主题）——分享出去要的是干净，
+/// 不是把 App 的深色皮肤带给别人。
+
 import 'dart:ui' show ImageByteFormat;
 
 import 'package:flutter/material.dart';
@@ -8,12 +15,6 @@ import '../api/models/weekly_report.dart';
 import '../theme/motion.dart';
 import '../widgets/press_scale.dart';
 
-/// 周学习报告海报：把「这一周攒下了什么」变成一张能发出去的图。
-///
-/// 复用句签海报的分享桥（`short_sentence/share` 的 shareImage / saveImage）：
-/// 项目「零新增运行时依赖」硬约束，原生 ACTION_SEND + MediaStore 已够用，
-/// 不再引 share 包。海报固定浅色（不跟随深色主题）——分享出去要的是干净，
-/// 不是把 App 的深色皮肤带给别人。
 Future<void> showWeeklyPoster(BuildContext context, WeeklyReport report) {
   return showGeneralDialog<void>(
     context: context,

@@ -1,3 +1,6 @@
+/**
+ * 语音合成原生桥：封装 Android TextToSpeech 供 Flutter 朗读英文句子。
+ */
 package com.example.android
 
 import android.content.Context

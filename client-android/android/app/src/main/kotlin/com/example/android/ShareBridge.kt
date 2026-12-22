@@ -1,3 +1,6 @@
+/**
+ * 分享原生桥：通过 ACTION_SEND 与 MediaStore 分享/保存图片，无需额外依赖 share 包。
+ */
 package com.example.android
 
 import android.app.Activity
