@@ -668,8 +668,19 @@ export class QuestionsService {
 
     const imageFileId = Number(sentence.imageFileId);
     const imageOk = imageFileId > 0 ? await this.fileService.existsOnDisk(imageFileId) : false;
-    if (!imageOk && excludes.length < 8) {
-      return this.next(userId, difficulty, festival, categoryId, source, [...excludes, sentenceId]);
+    if (!imageOk) {
+      // 专项题库（节日/场景）与列表同口径：排除尽候选仍全是缺图题就明确 404，
+      // 不再降级下发破图卡；日常混抽则保留「绝不 404 卡死用户」的兜底（前端 @error 兜底）。
+      if (excludes.length >= 8) {
+        if (festival?.trim()) {
+          throw AppException.notFound(`「${festival.trim()}」题库暂无可用题目`);
+        }
+        if (categoryId && categoryId > 0) {
+          throw AppException.notFound('该场景题库暂无可用题目');
+        }
+      } else {
+        return this.next(userId, difficulty, festival, categoryId, source, [...excludes, sentenceId]);
+      }
     }
 
     // 今日进度与配图 URL 彼此无依赖：并发拿，别再串行两次往返
@@ -1462,8 +1473,10 @@ export class QuestionsService {
     const where: Record<string, unknown> = {
       userId: BigInt(userId),
       nextReviewAt: { lte: new Date() },
-      // 已退场的旧节日题不再进复习池（收藏/历史仍可见）；无配图的题同样不进
-      sentence: { status: 'ready', retiredAt: null, imageFileId: { gt: 0n } },
+      // 已退场的旧节日题不再进复习池（收藏/历史仍可见）；无配图的题同样不进。
+      // festivalName: null：节日题只属于各自的节日题库，日常复习流不混入节日题
+      // （与 pickReadySentence / pickBossSentence 同口径）。
+      sentence: { status: 'ready', retiredAt: null, imageFileId: { gt: 0n }, festivalName: null },
     };
     if (excludeIds.length > 0) {
       where.sentenceId = { notIn: excludeIds.map((id) => BigInt(id)) };

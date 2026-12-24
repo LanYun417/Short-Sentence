@@ -48,6 +48,7 @@ function makePrisma(sentenceRows: Array<Record<string, unknown>> = []) {
   const groupByWhere: Where[] = [];
   const findManySelect: Array<Record<string, unknown>> = [];
   const prisma = {
+    $queryRaw: vi.fn(async () => []),
     sentence: {
       count: vi.fn(async (args: { where: Where }) => {
         countWhere.push(args.where);
@@ -80,6 +81,7 @@ function makePrisma(sentenceRows: Array<Record<string, unknown>> = []) {
   );
   return {
     pickers: service as unknown as Pickers,
+    prisma,
     countWhere,
     recordWhere,
     groupByWhere,
@@ -104,13 +106,13 @@ describe('抽题层的配图过滤', () => {
     expect(countWhere[1]).toMatchObject({ festivalName: '春节' });
   });
 
-  it('复习池的 sentence 条件同样要求已有配图', async () => {
+  it('复习池的 sentence 条件同样要求已有配图且不混入节日题', async () => {
     const { pickers, recordWhere } = makePrisma();
 
     await pickers.pickDueReviewSentence(1, [], []);
 
     expect(recordWhere).toHaveLength(1);
-    expect(recordWhere[0].sentence).toMatchObject(readyWithImage);
+    expect(recordWhere[0].sentence).toMatchObject({ ...readyWithImage, festivalName: null });
   });
 
   it('加权池（按 id 直接抽，绕过 count）剔除无图题', async () => {
@@ -128,13 +130,18 @@ describe('抽题层的配图过滤', () => {
     expect(kept).toHaveLength(1);
   });
 
-  it('节日本题库计数只算真正可抽的题', async () => {
-    const { pickers, groupByWhere } = makePrisma();
+  it('节日本题库计数只算真正可抽的题（JOIN sys_file + 磁盘存在性过滤）', async () => {
+    const { pickers, prisma } = makePrisma();
 
     await pickers.listFestivals();
 
-    expect(groupByWhere[0]).toMatchObject(readyWithImage);
-    expect(groupByWhere[0]).toMatchObject({ festivalName: { not: null } });
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    const sql = String((prisma.$queryRaw.mock.calls[0] as unknown[])[0]);
+    expect(sql).toContain("s.status = 'ready'");
+    expect(sql).toContain('s.retired_at IS NULL');
+    expect(sql).toContain('s.image_file_id > 0');
+    expect(sql).toContain('s.festival_name IS NOT NULL');
+    expect(sql).toContain('JOIN sys_file');
   });
 });
 
