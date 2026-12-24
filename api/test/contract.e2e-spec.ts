@@ -415,27 +415,35 @@ describe('接口契约快照 (e2e)', () => {
     }
 
     it('编辑系统参数会记录变更前后值，且敏感字段脱敏', async () => {
-      // 取一个非内置参数（内置参数不可删除但可编辑；这里只需任意一条）
-      const listRes = await authGet('/configs?page=1&pageSize=1').expect(200);
-      const config = (listRes.body as { data: { list: Array<{ id: number; configKey: string; configName: string }> } })
-        .data.list[0];
-      expect(config).toBeTruthy();
-
-      const newValue = `e2e-${Date.now()}`;
-      await authPut(`/configs/${config.id}`, {
-        configName: config.configName,
-        configValue: newValue,
-        remark: 'e2e 变更留痕',
+      // 自建一条临时参数再编辑（跑完即删）：此前取列表第一条（登录失败锁定阈值）改完不还原，
+      // 每跑一次 e2e 就把真实库的 sys.account.maxLoginAttempts 污染成 e2e-时间戳
+      const tempKey = `e2e.temp.${Date.now()}`;
+      const created = await authPost('/configs', {
+        configName: 'e2e 临时参数',
+        configKey: tempKey,
+        configValue: 'before',
+        remark: 'e2e 临时数据',
       }).expect(200);
+      const configId = (created.body as { data: { id: number } }).data.id;
+      try {
+        const newValue = `e2e-${Date.now()}`;
+        await authPut(`/configs/${configId}`, {
+          configName: 'e2e 临时参数',
+          configValue: newValue,
+          remark: 'e2e 变更留痕',
+        }).expect(200);
 
-      const log = await waitForLatestEditLog();
-      expect(log).not.toBeNull();
-      // 变更前后都必须是可解析的 JSON，且能看出「值改了」
-      const before = JSON.parse(String(log!.beforeData)) as Record<string, unknown>;
-      const after = JSON.parse(String(log!.afterData)) as Record<string, unknown>;
-      expect(before.configKey).toBe(config.configKey);
-      expect(after.configValue).toBe(newValue);
-      expect(before.configValue).not.toBe(newValue);
+        const log = await waitForLatestEditLog();
+        expect(log).not.toBeNull();
+        // 变更前后都必须是可解析的 JSON，且能看出「值改了」
+        const before = JSON.parse(String(log!.beforeData)) as Record<string, unknown>;
+        const after = JSON.parse(String(log!.afterData)) as Record<string, unknown>;
+        expect(before.configKey).toBe(tempKey);
+        expect(after.configValue).toBe(newValue);
+        expect(before.configValue).not.toBe(newValue);
+      } finally {
+        await authDelete(`/configs/${configId}`);
+      }
     });
 
     it('未采集留痕的接口两个字段为 null，不编造数据', async () => {
@@ -1179,9 +1187,12 @@ describe('接口契约快照 (e2e)', () => {
   });
 
   describe('接口文档', () => {
-    it('GET /api/docs 公开可访问，返回按模块分组的接口清单', async () => {
-      // @Public() 接口：不带令牌也应 200（供前端文档页与外部消费）
-      const res = await request(app.getHttpServer()).get(`${API}/docs`).expect(200);
+    it('GET /api/docs 匿名不可读、管理端登录后可读，返回按模块分组的接口清单', async () => {
+      // 上线前安全收紧：接口文档完整列出后台路径/权限码/参数，不再匿名公开
+      await request(app.getHttpServer()).get(`${API}/docs`).expect(401);
+      await request(app.getHttpServer()).get(`${API}/docs/openapi.json`).expect(401);
+
+      const res = await authGet('/docs').expect(200);
       expect(res.body).toMatchObject({ code: 200 });
 
       const data = res.body.data as {
