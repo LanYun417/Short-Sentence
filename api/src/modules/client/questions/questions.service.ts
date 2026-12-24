@@ -10,6 +10,8 @@
  * - **间隔重复**：答对 level+1（1/3/7/15/30 天），答错回落到「明天」。
  */
 import { Injectable, Logger } from '@nestjs/common';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { AppException } from '../../../common/exception/app.exception.js';
 import { config } from '../../../common/config/config.js';
 import { FileService } from '../../../common/file/file.service.js';
@@ -722,21 +724,57 @@ export class QuestionsService {
    * 只统计「就绪且未退场」的题——退场旧题不会出现在列表里。
    */
   async listFestivals(): Promise<FestivalBank[]> {
-    const rows = await this.prisma.sentence.groupBy({
-      by: ['festivalName'],
-      // 题数按「真正可抽」统计：与抽题条件一致，避免显示 100 题却点进去抽不到
-      where: { status: 'ready', retiredAt: null, imageFileId: { gt: 0n }, festivalName: { not: null } },
-      _count: { _all: true },
-      _max: { festivalDate: true },
-    });
-    const banks = rows
-      .map((row) => ({
-        name: row.festivalName ?? '',
-        count: row._count._all,
-        date: row._max.festivalDate ?? null,
-        coverUrl: null as string | null,
-      }))
-      .filter((row) => row.name.length > 0)
+    // 题数按「真正可抽」统计：除数据库条件外，还必须校验配图文件在磁盘上确实存在。
+    // 只按 imageFileId>0 分组会把「sys_file 记录在、磁盘文件已丢失」的题算进去：
+    // 列表显示有 90 题，点进去 buildChecked 逐题跳过、最终 404「题库暂无可用题目」
+    // （曾出现 13 个节日题库全部为空却仍展示在列表里的情况）。磁盘文件存在性 SQL 判断不了，故内存过滤。
+    const rows = await this.prisma.$queryRaw<
+      Array<{
+        festivalName: string | null;
+        festivalDate: Date | string | null;
+        imageFileId: bigint;
+        filePath: string | null;
+      }>
+    >`
+      SELECT s.festival_name AS festivalName, s.festival_date AS festivalDate,
+             s.image_file_id AS imageFileId, f.file_path AS filePath
+      FROM sentence s
+      JOIN sys_file f ON f.id = s.image_file_id
+      WHERE s.status = 'ready' AND s.retired_at IS NULL AND s.image_file_id > 0 AND s.festival_name IS NOT NULL
+    `;
+    const bankMap = new Map<string, { count: number; date: string | null; coverFileId: number }>();
+    for (const row of rows) {
+      const name = row.festivalName ?? '';
+      if (!name || !row.filePath || !existsSync(resolve(config.rootDir, row.filePath))) {
+        continue;
+      }
+      const fileId = Number(row.imageFileId);
+      const rawDate = row.festivalDate;
+      const date = rawDate
+        ? rawDate instanceof Date
+          ? rawDate.toISOString().slice(0, 10)
+          : String(rawDate).slice(0, 10)
+        : null;
+      const current = bankMap.get(name);
+      if (!current) {
+        bankMap.set(name, { count: 1, date, coverFileId: fileId });
+        continue;
+      }
+      current.count += 1;
+      // 回退封面取 imageFileId 最小的可抽题（确定性、稳定，刷新不换图）
+      if (fileId < current.coverFileId) {
+        current.coverFileId = fileId;
+      }
+      if (date && (!current.date || date > current.date)) {
+        current.date = date;
+      }
+    }
+    const coverFileIds = new Map<string, number>();
+    const banks: FestivalBank[] = Array.from(bankMap.entries())
+      .map(([name, item]) => {
+        coverFileIds.set(name, item.coverFileId);
+        return { name, count: item.count, date: item.date, coverUrl: null as string | null };
+      })
       // 按节日日期**升序**（元旦 → 跨年夜）：用户端当时间轴看，
       // 而不是从年底倒着排。同一节日跨年重新生成时日期会更新，顺序仍稳定。
       .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.name.localeCompare(b.name));
@@ -761,26 +799,18 @@ export class QuestionsService {
     await Promise.all(
       banks.map(async (bank) => {
         const dedicated = dedicatedCover.get(bank.name);
-        if (dedicated !== undefined) {
+        // 专属封面也要文件真在磁盘上，否则同样会下发 404 破图
+        if (dedicated !== undefined && (await this.fileService.existsOnDisk(dedicated))) {
           const url = await this.resolveImageUrl(dedicated);
           if (url) {
             bank.coverUrl = url;
             return;
           }
         }
-        // 回退：取该节日里 imageFileId 最小的就绪题（确定性、稳定，刷新不换图）
-        const cover = await this.prisma.sentence.findFirst({
-          where: {
-            festivalName: bank.name,
-            status: 'ready',
-            retiredAt: null,
-            imageFileId: { gt: 0n },
-          },
-          orderBy: { id: 'asc' },
-          select: { imageFileId: true },
-        });
-        if (cover && cover.imageFileId > 0n) {
-          bank.coverUrl = await this.resolveImageUrl(Number(cover.imageFileId));
+        // 回退：取该节日里 imageFileId 最小的「文件真实存在」的就绪题（确定性、稳定，刷新不换图）
+        const coverFileId = coverFileIds.get(bank.name);
+        if (coverFileId !== undefined && coverFileId > 0) {
+          bank.coverUrl = await this.resolveImageUrl(coverFileId);
         }
       }),
     );
@@ -1032,8 +1062,15 @@ export class QuestionsService {
   /** 按日期选 Boss 题：同一天恒定、换天换题；难度 3 → 2 → 1 逐级回落。 */
   private async pickBossSentence(date: string) {
     const dayNumber = Math.floor(Date.parse(`${date}T00:00:00+08:00`) / 86400000);
+    // 与日常抽题同口径：节日题归各自节日题库、无配图题不下发（Boss 卡同样要出图）
     for (const difficulty of [3, 2, 1]) {
-      const where = { status: 'ready' as const, retiredAt: null, difficulty };
+      const where = {
+        status: 'ready' as const,
+        retiredAt: null,
+        difficulty,
+        festivalName: null,
+        imageFileId: { gt: 0n },
+      };
       const count = await this.prisma.sentence.count({ where });
       if (count === 0) {
         continue;
@@ -1400,7 +1437,14 @@ export class QuestionsService {
   ): Promise<number | null> {
     // retiredAt 非空 = 已退场的旧节日题：不再进入练习流（收藏/历史仍可见）
     // imageFileId > 0：无配图的题不下发（详见 pickBankSentence 的说明）
-    const baseWhere: Record<string, unknown> = { status: 'ready', retiredAt: null, imageFileId: { gt: 0n } };
+    // festivalName: null：节日题只属于各自的节日题库（节日题库常驻全量后不再退场，
+    // 不过滤的话日常混抽约一半会抽到清明/春节等节日题，节日氛围与当天无关）。
+    const baseWhere: Record<string, unknown> = {
+      status: 'ready',
+      retiredAt: null,
+      imageFileId: { gt: 0n },
+      festivalName: null,
+    };
     if (difficulty) {
       baseWhere.difficulty = difficulty;
     }
