@@ -10,9 +10,12 @@
  * 加上用户维度后「一号一额度」，跨 IP 刷量同样被封。
  *
  * 口径：
- * - 键为 `ratelimit:<ip>:<窗口序号>` / `ratelimit:u:<体系:id>:<窗口序号>`，
+ * - 全站总闸：键为 `ratelimit:<ip>:<窗口序号>` / `ratelimit:u:<体系:id>:<窗口序号>`，
  *   用 Redis 的 `INCR` + 首次 `PEXPIRE` 形成固定窗口
  *   （复用 RedisService.incrWithTtl，无需额外脚本，集群下天然共享计数）；
+ * - 敏感接口档位：键带档位 id（`ratelimit:ip:<档位>:<ip>:<窗口序号>` /
+ *   `ratelimit:u:<体系:id>:<档位>:<窗口序号>`），与总闸**分开计数**，否则正常浏览
+ *   几个接口就会把验证码/登录档位的计数顶满、把正常用户打成 429；
  * - **Redis 不可用时降级放行**（只打一条 warn）：与项目对 Redis 的整体降级策略一致，
  *   限流是防护而非业务前置条件，不能因为 Redis 抖动导致全站 429；
  * - 超限直接写 429 信封（与 HotlinkGuardMiddleware 写法一致）。不 `next(err)`：
@@ -40,8 +43,14 @@ const SKIP_PATTERNS: RegExp[] = [/^\/api\/health\//, /^\/api\/?$/];
  *
  * `ipMax` 挡「一个 IP 到处试」，`userMax` 挡「一个账号猛刷」。
  * 公开接口（未登录）没有用户维度，只吃 `ipMax`。
+ *
+ * ⚠️ 每个档位用独立的 `id` 分桶（`ratelimit:ip:<id>:...`），**不能与全局限流共用同一个计数器**：
+ * 共用时全站任意请求都会推高计数，正常用户打开 App 几下（6 次接口调用）后发验证码就被 429，
+ * 登录/注册同理（曾因共用 `ratelimit:<ip>:<窗口>` 导致正常用户被误伤）。
  */
 export interface ScopeLimit {
+  /** 档位标识（独立计数桶用，改 id 等于清零该档位的计数） */
+  id: string;
   /** 路径匹配 */
   pattern: RegExp;
   /** 单 IP / 单窗口上限 */
@@ -52,32 +61,32 @@ export interface ScopeLimit {
 
 const SCOPE_LIMITS: ScopeLimit[] = [
   // 后台登录：防换账号爆破（按账号锁定见 AccountLockService，这里补 IP 维度）
-  { pattern: /^\/api\/auth\/login/, ipMax: 20, userMax: 20 },
+  { id: 'admin-login', pattern: /^\/api\/auth\/login/, ipMax: 20, userMax: 20 },
   // 验证码：每次进登录页都会取一次，留足余量即可；它也是「写 Redis」的接口，不能放开
-  { pattern: /^\/api\/auth\/captcha/, ipMax: 30, userMax: 30 },
+  { id: 'admin-captcha', pattern: /^\/api\/auth\/captcha/, ipMax: 30, userMax: 30 },
   // 客户端邮箱/密码/验证码/微信登录：账号锁定只挡单账号，这里补 IP 维度，防「多账号分布式爆破」
-  { pattern: /^\/api\/client\/auth\/(login|code-login|wechat)/, ipMax: 15, userMax: 15 },
+  { id: 'client-login', pattern: /^\/api\/client\/auth\/(login|code-login|wechat)/, ipMax: 15, userMax: 15 },
   // 客户端发送邮箱验证码：写 Redis + 发信成本，按邮箱/用途节流外再限 IP
-  { pattern: /^\/api\/client\/auth\/email-code/, ipMax: 5, userMax: 5 },
+  { id: 'email-code', pattern: /^\/api\/client\/auth\/email-code/, ipMax: 5, userMax: 5 },
   // 客户端注册：会落一行用户表，属于「制造资源」的接口，必须比登录更严
-  { pattern: /^\/api\/client\/auth\/register/, ipMax: 10, userMax: 10 },
+  { id: 'client-register', pattern: /^\/api\/client\/auth\/register/, ipMax: 10, userMax: 10 },
   // 客户端验证码
-  { pattern: /^\/api\/client\/auth\/captcha/, ipMax: 30, userMax: 30 },
+  { id: 'client-captcha', pattern: /^\/api\/client\/auth\/captcha/, ipMax: 30, userMax: 30 },
   // 刷新令牌：正常半小时一次，给足余量但防被当成「无限续签」接口刷
-  { pattern: /^\/api\/client\/auth\/refresh/, ipMax: 60, userMax: 60 },
+  { id: 'client-refresh', pattern: /^\/api\/client\/auth\/refresh/, ipMax: 60, userMax: 60 },
   // 改密 / 上传头像：低频且高风险
-  { pattern: /^\/api\/client\/auth\/password/, ipMax: 10, userMax: 10 },
-  { pattern: /^\/api\/client\/auth\/avatar/, ipMax: 10, userMax: 10 },
+  { id: 'client-password', pattern: /^\/api\/client\/auth\/password/, ipMax: 10, userMax: 10 },
+  { id: 'client-avatar', pattern: /^\/api\/client\/auth\/avatar/, ipMax: 10, userMax: 10 },
   // 答题：一次刷题 = 抽题 1 次 + 提交 1 次，正常用户每分钟最多十几题
-  { pattern: /^\/api\/client\/questions\/\d+\/answer/, ipMax: 90, userMax: 60 },
+  { id: 'answer', pattern: /^\/api\/client\/questions\/\d+\/answer/, ipMax: 90, userMax: 60 },
   // 举报/反馈：给用户留够额度，但防脚本批量灌水
-  { pattern: /^\/api\/client\/report/, ipMax: 10, userMax: 10 },
+  { id: 'report', pattern: /^\/api\/client\/report/, ipMax: 10, userMax: 10 },
   // 句签领取：幂等接口，但同样不该被轮询
-  { pattern: /^\/api\/client\/sentence-card\/claim/, ipMax: 10, userMax: 10 },
+  { id: 'sentence-card-claim', pattern: /^\/api\/client\/sentence-card\/claim/, ipMax: 10, userMax: 10 },
   // 客户端 AI：另有每日额度（AiQuotaService）兜底成本，这里防瞬时并发
-  { pattern: /^\/api\/client\/ai/, ipMax: 60, userMax: 30 },
-  // 接口文档：公开且响应体较大，防被反复拉取
-  { pattern: /^\/api\/docs/, ipMax: 120, userMax: 120 },
+  { id: 'client-ai', pattern: /^\/api\/client\/ai/, ipMax: 60, userMax: 30 },
+  // 接口文档：响应体较大，防被反复拉取
+  { id: 'docs', pattern: /^\/api\/docs/, ipMax: 120, userMax: 120 },
 ];
 
 /** 单维度计数结果。 */
@@ -143,13 +152,13 @@ export class RateLimitMiddleware implements NestMiddleware {
     }
 
     const scope = resolveScopeLimit(path);
-    const ipMax = scope?.ipMax ?? config.rateLimit.max;
     const windowMs = config.rateLimit.windowMs;
     const windowIndex = Math.floor(Date.now() / windowMs);
     const ip = req.ip ?? 'unknown';
 
+    // 第一层：全站 IP 总闸（所有请求共用，默认 300 次/分钟）
     const ipKey = `ratelimit:${ip}:${windowIndex}`;
-    const ipOutcome = await this.consume(ipKey, windowMs, ipMax, res, 'X-RateLimit');
+    const ipOutcome = await this.consume(ipKey, windowMs, config.rateLimit.max, res, 'X-RateLimit');
     if (ipOutcome === 'degraded') {
       this.warnDegraded();
       next();
@@ -160,17 +169,39 @@ export class RateLimitMiddleware implements NestMiddleware {
       return;
     }
 
+    // 第二层：敏感接口的独立档位计数（只统计命中该档位的请求，不被其它接口的正常流量推高）
+    if (scope) {
+      const scopeIpKey = `ratelimit:ip:${scope.id}:${ip}:${windowIndex}`;
+      const scopeIpOutcome = await this.consume(scopeIpKey, windowMs, scope.ipMax, res, 'X-RateLimit');
+      if (scopeIpOutcome === 'degraded') {
+        this.warnDegraded();
+      } else if (scopeIpOutcome === 'exceeded') {
+        await this.respondTooMany(res, scopeIpKey);
+        return;
+      }
+    }
+
     // 用户维度：仅当能取到令牌时才启用（公开接口没有第二维度）
     const identity = extractRateLimitIdentity(req);
     if (identity) {
-      const userMax = scope?.userMax ?? config.rateLimit.userMax;
       const userKey = `ratelimit:u:${identity}:${windowIndex}`;
-      const userOutcome = await this.consume(userKey, windowMs, userMax, res, 'X-RateLimit-User');
+      const userOutcome = await this.consume(userKey, windowMs, config.rateLimit.userMax, res, 'X-RateLimit-User');
       if (userOutcome === 'degraded') {
         this.warnDegraded();
       } else if (userOutcome === 'exceeded') {
         await this.respondTooMany(res, userKey);
         return;
+      }
+      // 敏感接口再叠一层「单用户 × 档位」独立计数
+      if (scope) {
+        const scopeUserKey = `ratelimit:u:${identity}:${scope.id}:${windowIndex}`;
+        const scopeUserOutcome = await this.consume(scopeUserKey, windowMs, scope.userMax, res, 'X-RateLimit-User');
+        if (scopeUserOutcome === 'degraded') {
+          this.warnDegraded();
+        } else if (scopeUserOutcome === 'exceeded') {
+          await this.respondTooMany(res, scopeUserKey);
+          return;
+        }
       }
     }
 

@@ -215,4 +215,51 @@ describe('RateLimitMiddleware', () => {
     bogus.headers.authorization = 'Bearer not-a-jwt';
     expect(extractRateLimitIdentity(bogus as unknown as Request)).toBeNull();
   });
+
+  it('敏感接口档位独立计数：其它接口的正常请求不占用验证码/登录的额度', async () => {
+    // 全站总闸计数已到 120（低于 300 上限），但 email-code 档位自己只计了 1 次 → 必须放行。
+    // 回归护栏：曾把档位阈值套在共享的 IP 总闸上，正常用户发 6 个请求后再发验证码就 429。
+    const redis = fakeRedisMatcher((key) => {
+      if (key.includes(':email-code:')) return 1;
+      if (key.startsWith('ratelimit:')) return 120;
+      return 1;
+    });
+    const middleware = new RateLimitMiddleware(redis);
+    const res = fakeResponse();
+    const next = vi.fn() as unknown as NextFunction;
+
+    await middleware.use(fakeRequest('/api/client/auth/email-code'), res, next);
+
+    expect(next).toHaveBeenCalledWith();
+    expect(res.__status).toBeUndefined();
+    expect(res.__headers['X-RateLimit-Limit']).toBe('5');
+  });
+
+  it('敏感接口档位独立计数：档位自身超限时即使全站计数很低也返回 429', async () => {
+    const redis = fakeRedisMatcher((key) => (key.includes(':email-code:') ? 6 : 1));
+    const middleware = new RateLimitMiddleware(redis);
+    const res = fakeResponse();
+    const next = vi.fn() as unknown as NextFunction;
+
+    await middleware.use(fakeRequest('/api/client/auth/email-code'), res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.__status).toBe(429);
+    expect(res.__headers['X-RateLimit-Limit']).toBe('5');
+  });
+
+  it('敏感接口档位的用户维度独立计数（同账号换 IP 也挡得住）', async () => {
+    const redis = fakeRedisMatcher((key) => (key.includes(':answer:') && key.startsWith('ratelimit:u:') ? 61 : 1));
+    const middleware = new RateLimitMiddleware(redis);
+    const res = fakeResponse();
+
+    await middleware.use(
+      fakeTokenRequest('/api/client/questions/12/answer', 3),
+      res,
+      vi.fn() as unknown as NextFunction,
+    );
+
+    expect(res.__status).toBe(429);
+    expect(res.__headers['X-RateLimit-User-Limit']).toBe('60');
+  });
 });
