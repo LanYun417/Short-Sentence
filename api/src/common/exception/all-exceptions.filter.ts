@@ -121,6 +121,27 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
 
+    // 3.5) 请求体解析类异常（Express body-parser 抛出的 http-errors，不是 HttpException 子类）：
+    // 请求体超过 2mb 上限时 status=413、畸形 JSON 时 status=400。此前会落到「未捕获异常」
+    // 返回 500，既误导排查也掩盖了真实原因，这里按 4xx 原样回信封（文案固定，不透内部细节）。
+    const bodyError = exception as { status?: unknown; statusCode?: unknown } | null;
+    const bodyErrorStatus =
+      typeof bodyError?.status === 'number'
+        ? bodyError.status
+        : typeof bodyError?.statusCode === 'number'
+          ? bodyError.statusCode
+          : 0;
+    if (bodyErrorStatus >= 400 && bodyErrorStatus < 500) {
+      const message =
+        bodyErrorStatus === 413
+          ? '请求体过大，请缩小后重试'
+          : bodyErrorStatus === 400
+            ? '请求体格式错误'
+            : '请求无法处理';
+      res.status(bodyErrorStatus).json({ code: bodyErrorStatus, message, data: null });
+      return;
+    }
+
     // 4) 未捕获异常：记录完整日志（含 stack），但对客户端只回**统一文案**。
     //
     // ⚠️ 绝不把 `exception.message` 原样回给客户端：未捕获异常里最常见的是

@@ -29,6 +29,13 @@ export type EmailCodePurpose = keyof typeof PURPOSE_ACTION;
 const CODE_TTL_MS = 5 * 60 * 1000;
 /** 同邮箱同用途的最小发送间隔 */
 const THROTTLE_MS = 60 * 1000;
+/**
+ * 同一验证码允许的最大错误尝试次数。
+ *
+ * 6 位数字码在 5 分钟内理论上可被爆破；只靠 IP 限流挡不住分布式尝试，
+ * 因此按「邮箱 + 用途」计数，错满即作废（用户重新获取即可）。
+ */
+const MAX_VERIFY_ATTEMPTS = 5;
 
 @Injectable()
 export class EmailCodeService {
@@ -67,6 +74,8 @@ export class EmailCodeService {
       await this.redis.del(throttleKey);
       throw AppException.badRequest('验证码服务暂不可用，请稍后重试');
     }
+    // 新验证码重新开始计错误次数（旧码残留的失败计数不能带到新码上）
+    await this.redis.del(`${this.codeKey(normalized, purpose)}:fails`);
 
     try {
       await this.mail.sendCaptcha(normalized, code, PURPOSE_ACTION[purpose]);
@@ -86,11 +95,22 @@ export class EmailCodeService {
   async verify(email: string, purpose: EmailCodePurpose, code: string): Promise<boolean> {
     const normalized = email.trim().toLowerCase();
     const key = this.codeKey(normalized, purpose);
+    const failKey = `${key}:fails`;
     const saved = await this.redis.get(key);
-    if (!saved || saved !== code.trim()) {
+    if (!saved) {
+      return false;
+    }
+    if (saved !== code.trim()) {
+      // 错误尝试计数：错满上限即作废验证码，防分布式爆破 6 位码
+      const fails = await this.redis.incrWithTtl(failKey, CODE_TTL_MS);
+      if (fails >= MAX_VERIFY_ATTEMPTS) {
+        await this.redis.del(key);
+        await this.redis.del(failKey);
+      }
       return false;
     }
     await this.redis.del(key);
+    await this.redis.del(failKey);
     return true;
   }
 }
