@@ -218,11 +218,11 @@ describe('客户端产品反馈（用户提交 → 后台处理）(e2e)', () => 
     expect('handleNote' in (mine ?? {})).toBe(false);
   });
 
-  it('权限与鉴权：客户端令牌不能访问后台接口；匿名访问用户端接口 401', async () => {
+  it('权限与鉴权：客户端令牌不能访问后台接口（403）；匿名访问用户端接口 401', async () => {
     await request(app.getHttpServer())
       .get(`${API}/client-feedbacks`)
       .set('authorization', `Bearer ${clientToken}`)
-      .expect(401);
+      .expect(403);
     await request(app.getHttpServer())
       .post(`${API}/client/feedback`)
       .send({ type: 'bug', content: '匿名' })

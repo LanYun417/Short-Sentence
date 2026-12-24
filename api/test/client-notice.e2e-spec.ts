@@ -189,12 +189,12 @@ describe('客户端公告（后台发布 → 用户端消费）(e2e)', () => {
     expect(hit?.isRead).toBe(1);
   });
 
-  it('权限与鉴权：客户端令牌不能访问后台公告接口；匿名访问用户端接口 401', async () => {
+  it('权限与鉴权：客户端令牌不能访问后台公告接口（403）；匿名访问用户端接口 401', async () => {
     await request(app.getHttpServer())
       .post(`${API}/client-notices`)
       .set('authorization', `Bearer ${clientToken}`)
       .send({ title: 'x', content: 'y', noticeType: 2 })
-      .expect(401);
+      .expect(403);
     await request(app.getHttpServer()).get(`${API}/client/notices`).expect(401);
   });
 
