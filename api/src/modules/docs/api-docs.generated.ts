@@ -3691,7 +3691,7 @@ export const API_DOCS: ApiDocGroup[] = [
         "path": "/api/docs",
         "summary": "全部接口清单（按业务模块分组）",
         "permission": [],
-        "isPublic": true,
+        "isPublic": false,
         "action": "",
         "params": [
           {
@@ -3712,7 +3712,7 @@ export const API_DOCS: ApiDocGroup[] = [
           }
         ],
         "examples": {
-          "curl": "curl -X GET \"http://localhost:3000/api/docs?page=1&pageSize=10\"",
+          "curl": "curl -X GET \"http://localhost:3000/api/docs?page=1&pageSize=10\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
           "query": {
             "page": 1,
             "pageSize": 10
@@ -3724,10 +3724,10 @@ export const API_DOCS: ApiDocGroup[] = [
         "path": "/api/docs/openapi.json",
         "summary": "OpenAPI 3.0 文档（注入响应示例，server 指向当前运行实例，可直接被 Swagger UI 消费）",
         "permission": [],
-        "isPublic": true,
+        "isPublic": false,
         "action": "",
         "examples": {
-          "curl": "curl -X GET \"http://localhost:3000/api/docs/openapi.json\"",
+          "curl": "curl -X GET \"http://localhost:3000/api/docs/openapi.json\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
           "isRawResponse": true
         }
       }
@@ -10279,7 +10279,7 @@ export const API_DOCS: ApiDocGroup[] = [
             "in": "body",
             "type": "number",
             "required": false,
-            "description": "周报模板 ID（可选；不填 = 不启用邮件周报，站内周报不受影响）",
+            "description": "周报模板 ID（可选；0 = 不启用邮件周报，站内周报不受影响；GET 返回 0，保存时应原样接受）",
             "example": 1
           }
         ],

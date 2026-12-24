@@ -6308,7 +6308,12 @@ export const OPENAPI_DOC: Record<string, unknown> = {
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/docs/openapi.json": {
@@ -6330,7 +6335,12 @@ export const OPENAPI_DOC: Record<string, unknown> = {
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/monitor/online": {
@@ -24620,7 +24630,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
           },
           "templateWeekly": {
             "type": "number",
-            "description": "周报模板 ID（可选；不填 = 不启用邮件周报，站内周报不受影响）",
+            "description": "周报模板 ID（可选；0 = 不启用邮件周报，站内周报不受影响；GET 返回 0，保存时应原样接受）",
             "example": 1
           }
         },
