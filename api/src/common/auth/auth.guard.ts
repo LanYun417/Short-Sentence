@@ -185,6 +185,19 @@ export class AuthGuard implements CanActivate {
     // 先验签拿到载荷，再按 tokenType 分流（同一请求只验一次签）
     const payload = await decodeAccessToken(req, this.jwtService);
 
+    // 令牌体系与接口域强绑定：客户端令牌只能访问 /api/client/*，管理端令牌也只能访问管理端接口。
+    // 为什么不能只靠各控制器的 @CurrentUser/@RequirePermissions：管理端存在「登录即可访问、
+    // 未声明权限码」的接口（参数取值、字典、仪表盘统计等），只验签不验域会让客户端令牌直达，
+    // 实测可读出 mail.ses.secretKey 等敏感配置。这里按路径域一刀切，新增接口默认受保护。
+    // 注意用带尾斜杠的 '/api/client/' 判断：/api/client-users、/api/client-notices 属管理端。
+    const isClientRoute = (req.path ?? '').startsWith('/api/client/');
+    if (payload.tokenType === 'client' && !isClientRoute) {
+      throw AppException.forbidden('客户端令牌不能访问管理端接口');
+    }
+    if (payload.tokenType !== 'client' && isClientRoute) {
+      throw AppException.forbidden('管理端令牌不能访问客户端接口');
+    }
+
     if (payload.tokenType === 'client') {
       await this.authenticateClient(req, payload);
       return true;

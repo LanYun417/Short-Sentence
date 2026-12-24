@@ -10,7 +10,6 @@
  * 返回体经全局响应拦截器包装为 `{ code, message, data }`，前端解包后即为文档数据。
  */
 import { Controller, Get, Req } from '@nestjs/common';
-import { Public } from '../../common/auth/auth.guard.js';
 import { RawResponse } from '../../common/http/response.interceptor.js';
 import { API_DOCS } from './api-docs.generated.js';
 import { OPENAPI_DOC } from './openapi.generated.js';
@@ -65,7 +64,8 @@ function injectResponseExamples(doc: Record<string, unknown>): Record<string, un
 @Controller('docs')
 export class DocsController {
   /** 全部接口清单（按业务模块分组）。 */
-  @Public()
+  // 仅登录后的管理端可读：文档完整列出管理端路径、权限码与参数，匿名公开等于把后台
+  // 攻击面地图交给外部（上线前安全审计项）。后台「接口文档」页走带令牌的 axios 请求，不受影响。
   @Get()
   getDocs(): ApiDocDocument {
     // 合并响应示例：构建期产物只含请求侧，响应侧在此按契约库补全
@@ -84,7 +84,6 @@ export class DocsController {
   }
 
   /** OpenAPI 3.0 文档（注入响应示例，server 指向当前运行实例，可直接被 Swagger UI 消费）。 */
-  @Public()
   @RawResponse()
   @Get('openapi.json')
   getOpenApi(@Req() req: { protocol: string; get(header: string): string | undefined }): Record<string, unknown> {

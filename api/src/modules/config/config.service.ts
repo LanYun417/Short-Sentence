@@ -14,6 +14,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import type { PageResult } from '../../common/types.js';
 import { recordAfter, recordBefore } from '../../common/log/operation-snapshot.js';
 import { AI_CONFIG_KEYS } from '../../common/ai/ai.constants.js';
+import { MAIL_CONFIG_KEYS } from '../../common/mail/mail.constants.js';
 import type { CreateConfigDto, UpdateConfigDto } from './dto/config.dto.js';
 
 /**
@@ -22,6 +23,29 @@ import type { CreateConfigDto, UpdateConfigDto } from './dto/config.dto.js';
  * 在通用列表里既看不懂也没法安全编辑，故隐藏；其余系统参数不受影响。
  */
 const DEDICATED_PAGE_KEYS: readonly string[] = [AI_CONFIG_KEYS.models];
+
+/**
+ * 敏感参数键：值里含密钥（SES SecretKey/SecretId、AI 模型 apiKey）。
+ * 这些键由「邮件设置」「AI 设置」专属页面维护（读取走掩码、写入只写不读），
+ * 通用参数接口必须**隐藏 + 屏蔽**：列表/详情/按键取值都不返回明文，也不允许经通用接口改写，
+ * 否则任何有参数查看权限的账号都能绕过专属页拿到明文密钥，编辑留痕还会把密钥写进操作日志。
+ */
+const SENSITIVE_CONFIG_KEYS: readonly string[] = [
+  AI_CONFIG_KEYS.models,
+  MAIL_CONFIG_KEYS.secretId,
+  MAIL_CONFIG_KEYS.secretKey,
+];
+
+/** 敏感参数对外展示的掩码值。 */
+const MASKED_VALUE = '******';
+
+/** 通用参数接口里不可见的键（专属页面键 + 敏感键）。 */
+const HIDDEN_CONFIG_KEYS: readonly string[] = [...new Set([...DEDICATED_PAGE_KEYS, ...SENSITIVE_CONFIG_KEYS])];
+
+/** 是否为敏感参数键。 */
+function isSensitiveKey(configKey: string): boolean {
+  return SENSITIVE_CONFIG_KEYS.includes(configKey);
+}
 
 /** 参数（对外 DTO）。 */
 export interface SysConfigBrief {
@@ -63,7 +87,8 @@ export class ConfigService {
       id: Number(row.id),
       configName: row.configName,
       configKey: row.configKey,
-      configValue: row.configValue,
+      // 敏感键即使被按 id 查到也不回明文（列表已隐藏，这里是第二道保险）
+      configValue: isSensitiveKey(row.configKey) ? MASKED_VALUE : row.configValue,
       systemFlag: Number(row.systemFlag),
       remark: row.remark,
       createdAt: row.createdAt,
@@ -83,8 +108,8 @@ export class ConfigService {
     const rows = await this.prisma.sysConfig.findMany({
       where: {
         ...(configName ? { configName: { contains: configName } } : {}),
-        // 专属页面管理的键（如 ai.models）不出现在通用列表
-        configKey: { ...(configKey ? { contains: configKey } : {}), notIn: [...DEDICATED_PAGE_KEYS] },
+        // 专属页面键（ai.models）与敏感键（SES 密钥等）不出现在通用列表
+        configKey: { ...(configKey ? { contains: configKey } : {}), notIn: [...HIDDEN_CONFIG_KEYS] },
       },
       orderBy: { id: 'asc' },
       skip: offset,
@@ -93,7 +118,7 @@ export class ConfigService {
     const count = await this.prisma.sysConfig.count({
       where: {
         ...(configName ? { configName: { contains: configName } } : {}),
-        configKey: { ...(configKey ? { contains: configKey } : {}), notIn: [...DEDICATED_PAGE_KEYS] },
+        configKey: { ...(configKey ? { contains: configKey } : {}), notIn: [...HIDDEN_CONFIG_KEYS] },
       },
     });
 
@@ -124,7 +149,8 @@ export class ConfigService {
     if (!row) {
       return null;
     }
-    return { configKey: row.configKey, configValue: row.configValue };
+    // 敏感键不回明文（专属设置页各自有掩码接口）
+    return { configKey: row.configKey, configValue: isSensitiveKey(row.configKey) ? MASKED_VALUE : row.configValue };
   }
 
   /**
@@ -151,6 +177,9 @@ export class ConfigService {
 
   /** 新增参数。 */
   async createConfig(input: CreateConfigDto): Promise<SysConfigBrief> {
+    if (HIDDEN_CONFIG_KEYS.includes(input.configKey)) {
+      throw AppException.badRequest('该参数由专属设置页维护，不能通过参数管理新增');
+    }
     const exists = await this.prisma.sysConfig.findUnique({ where: { configKey: input.configKey } });
     if (exists) {
       throw AppException.conflict('参数键名已存在');
@@ -174,6 +203,11 @@ export class ConfigService {
     const existing = await this.prisma.sysConfig.findUnique({ where: { id: BigInt(id) } });
     if (!existing) {
       throw AppException.notFound('参数不存在');
+    }
+    // 敏感参数（含密钥）只能走专属设置页的「留空不改」写入逻辑，
+    // 通用接口既不回明文也不允许改写，避免误用掩码值覆盖真密钥 / 密钥进操作日志
+    if (isSensitiveKey(existing.configKey)) {
+      throw AppException.badRequest('该参数由专属设置页维护，请前往「邮件设置」或「AI 设置」修改');
     }
     // 变更留痕：系统参数直接影响运行行为，改动前值必须留档
     recordBefore({

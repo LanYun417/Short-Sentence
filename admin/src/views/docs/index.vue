@@ -15,6 +15,7 @@
  */
 
 import { ElMessage } from '@/utils/element';
+import { getAccessToken } from '@/utils/auth';
 import { getApiDocsApi } from '@/api/docs';
 import type { ApiDocEndpoint, ApiDocGroup, ApiDocParam } from '@/types/docs';
 
@@ -193,10 +194,14 @@ async function loadDocs(): Promise<void> {
   }
 }
 
-/** 下载 OpenAPI 3.0 文档（后端 GET /api/docs/openapi.json）。 */
+/** 下载 OpenAPI 3.0 文档（后端 GET /api/docs/openapi.json，需登录令牌）。 */
 async function downloadOpenApi(): Promise<void> {
   try {
-    const res = await fetch('/api/docs/openapi.json');
+    // 文档接口不再匿名公开：与普通接口一致携带 Bearer 令牌
+    const token = getAccessToken();
+    const res = await fetch('/api/docs/openapi.json', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }

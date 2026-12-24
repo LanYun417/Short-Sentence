@@ -1,6 +1,6 @@
 /**
  * 接口文档接口。
- * 模块职责：拉取后端构建期生成的接口清单（`GET /api/docs`，公开接口）。
+ * 模块职责：拉取后端构建期生成的接口清单（`GET /api/docs`，需管理端登录令牌）。
  */
 import { get } from './request';
 import type { ApiDocDocument } from '@/types/docs';
