@@ -29,7 +29,10 @@ function httpLogRecord() {
 describe('HttpLogQueueService', () => {
   it('合并多次 enqueue，flush 时一次 createMany 写入', async () => {
     const createMany = vi.fn().mockResolvedValue({ count: 2 });
-    const service = new HttpLogQueueService({ httpLog: { createMany } } as never);
+    const service = new HttpLogQueueService(
+      { httpLog: { createMany } } as never,
+      { written: () => undefined } as never,
+    );
 
     service.enqueue(httpLogRecord());
     service.enqueue(httpLogRecord());
@@ -44,7 +47,10 @@ describe('HttpLogQueueService', () => {
 
   it('达到阈值立即刷盘', async () => {
     const createMany = vi.fn().mockResolvedValue({ count: 50 });
-    const service = new HttpLogQueueService({ httpLog: { createMany } } as never);
+    const service = new HttpLogQueueService(
+      { httpLog: { createMany } } as never,
+      { written: () => undefined } as never,
+    );
 
     for (let i = 0; i < 50; i += 1) {
       service.enqueue(httpLogRecord());

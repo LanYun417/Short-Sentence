@@ -68,4 +68,9 @@ export class UpdateConfigDto {
   @Transform(trim)
   @MaxLength(255, { message: '备注过长' })
   remark?: string;
+
+  /** 编辑日志文件容量时回传打开表单时的值，防止覆盖其他窗口刚保存的设置。 */
+  @IsOptional()
+  @IsString({ message: MSG.isString })
+  previousValue?: string;
 }

@@ -31,6 +31,7 @@ function makeService(redis: FakeRedis, handler: ReturnType<typeof vi.fn>) {
     prisma as never,
     { doesExist: () => false } as never,
     {} as never,
+    { written: () => undefined } as never,
     {} as never,
     {} as never,
     {} as never,

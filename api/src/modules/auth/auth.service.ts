@@ -17,6 +17,7 @@ import { RedisService } from '../../common/redis/redis.service.js';
 import { comparePassword } from '../../common/utils/utils.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthUserService } from '../../common/auth/auth-user.service.js';
+import { LogRetentionService } from '../../common/log/log-retention.service.js';
 import type { AuthContext, JwtPayload, UserBrief } from '../../common/types.js';
 
 /** 登录结果。 */
@@ -47,6 +48,7 @@ export class AuthService {
     private readonly sessionService: SessionService,
     private readonly redis: RedisService,
     private readonly accountLock: AccountLockService,
+    private readonly retention: LogRetentionService,
   ) {}
 
   /** 将用户记录转换为对外简要信息。 */
@@ -112,6 +114,7 @@ export class AuthService {
           loginAt: new Date(),
         },
       });
+      this.retention.written('loginLog');
     } catch (error) {
       this.logger.error(`[AuthService] 写入登录日志失败: ${error instanceof Error ? error.message : String(error)}`);
     }

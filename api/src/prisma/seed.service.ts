@@ -24,6 +24,7 @@ import { CHAIN_TOPIC_SEEDS } from '../modules/client/chain/chain-topics.js';
 import { IPA_PHONEME_SEEDS } from '../modules/client/ipa/ipa-seeds.js';
 import { AI_CONFIG_KEYS, LEGACY_AI_CONFIG_KEYS } from '../common/ai/ai.constants.js';
 import { SENTENCE_CONFIG_KEYS } from '../modules/sentence/sentence.dto.js';
+import { FILE_LIMIT_SEEDS, LOG_ROW_LIMITS, LOG_TABLES } from '../common/log/log-limits.js';
 import { PrismaService } from './prisma.service.js';
 
 /** 日志上下文（种子各步骤共用）。 */
@@ -1718,6 +1719,15 @@ const CONFIG_SEEDS: ConfigSeed[] = [
     configValue: '',
     remark: '展示在客户端页脚（带盾牌图标），点击跳转全国互联网安全管理服务平台 beian.gov.cn；留空则不展示',
   },
+  // 数据库日志按表保留条数上限（后台「参数管理」可调，超限分批删最旧记录）
+  ...LOG_TABLES.map((table) => ({
+    configName: LOG_ROW_LIMITS[table].configName,
+    configKey: LOG_ROW_LIMITS[table].configKey,
+    configValue: String(config.log.maxRows[table]),
+    remark: '该表最大保留条数（正整数）；超限后在后台空闲时分批删除最旧记录，调低会清理历史数据',
+  })),
+  // 日志文件单文件/总容量上限（后台「参数管理」可调）
+  ...FILE_LIMIT_SEEDS,
 ];
 
 /** 写入内置系统参数（幂等：按 configKey 去重，已存在的键不覆盖现值，便于运维自行调参）。 */

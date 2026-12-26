@@ -5,6 +5,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SENSITIVE_KEYS } from '../config/constants.js';
+import { LogRetentionService } from './log-retention.service.js';
 
 /** 写入操作日志的入参。 */
 export interface OperationLogInput {
@@ -48,7 +49,10 @@ export function maskSensitive(value: unknown): unknown {
 export class OperationLogService {
   private readonly logger = new Logger(OperationLogService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly retention: LogRetentionService,
+  ) {}
 
   /**
    * 写入操作日志（吞异常）。
@@ -75,6 +79,7 @@ export class OperationLogService {
           location: input.location ? input.location.slice(0, 100) : null,
         },
       });
+      this.retention.written('operationLog');
     } catch (error) {
       this.logger.error(`[LogService] 写入操作日志失败: ${error instanceof Error ? error.message : String(error)}`);
     }

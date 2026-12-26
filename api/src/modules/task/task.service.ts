@@ -20,6 +20,7 @@ import { AppException } from '../../common/exception/app.exception.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { RedisService } from '../../common/redis/redis.service.js';
 import { FileLoggerService } from '../../common/log/file-logger.service.js';
+import { LogRetentionService } from '../../common/log/log-retention.service.js';
 import { ImageScaleService } from '../../common/file/file-guards.js';
 import { SentenceGenService } from '../sentence/sentence-gen.service.js';
 import { SentenceService } from '../sentence/sentence.service.js';
@@ -158,6 +159,7 @@ export class TaskService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly schedulerRegistry: SchedulerRegistry,
     private readonly fileLogger: FileLoggerService,
+    private readonly logRetention: LogRetentionService,
     private readonly imageScale: ImageScaleService,
     private readonly sentenceGen: SentenceGenService,
     private readonly sentenceService: SentenceService,
@@ -176,7 +178,7 @@ export class TaskService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit(): Promise<void> {
     this.deps = {
       archiveLogs: () => this.fileLogger.archiveYesterday(),
-      cleanLogs: () => this.fileLogger.cleanExpiredLogs(),
+      cleanLogs: () => this.logRetention.cleanExpiredLogs(),
       sweepImageCache: async () => {
         await this.imageScale.sweep();
       },
@@ -492,6 +494,7 @@ export class TaskService implements OnModuleInit, OnModuleDestroy {
       },
       select: { id: true },
     });
+    this.logRetention.written('taskLog');
 
     try {
       await definition.handler(ctx);

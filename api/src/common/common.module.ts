@@ -19,6 +19,7 @@ import { IpBanService } from './security/ip-ban.service.js';
 import { OperationLogService } from './log/operation-log.service.js';
 import { FileLoggerService } from './log/file-logger.service.js';
 import { HttpLogQueueService } from './log/http-log-queue.service.js';
+import { LogRetentionService } from './log/log-retention.service.js';
 import { FileService } from './file/file.service.js';
 import { ImageScaleService, HotlinkGuardMiddleware, ImageScaleMiddleware } from './file/file-guards.js';
 import { IpRegionService } from './ip/ip-region.service.js';
@@ -51,6 +52,7 @@ import { MailService } from './mail/mail.service.js';
     OperationLogService,
     FileLoggerService,
     HttpLogQueueService,
+    LogRetentionService,
     FileService,
     ImageScaleService,
     IpRegionService,
@@ -87,6 +89,7 @@ import { MailService } from './mail/mail.service.js';
     OperationLogService,
     FileLoggerService,
     HttpLogQueueService,
+    LogRetentionService,
     FileService,
     ImageScaleService,
     IpRegionService,

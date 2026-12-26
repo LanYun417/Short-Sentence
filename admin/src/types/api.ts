@@ -736,6 +736,8 @@ export interface ConfigUpsert {
   configKey?: string;
   configValue: string;
   remark?: string;
+  /** 编辑日志文件容量时回传打开表单时的值，防止覆盖其他窗口刚保存的设置。 */
+  previousValue?: string;
 }
 
 /** 业务侧按键取参（键值对） */

@@ -60,7 +60,11 @@ async function main(): Promise<void> {
     new FileService(prisma),
     budget,
     aiSettings,
-    new ConfigService(prisma),
+    new ConfigService(
+      prisma,
+      { written: () => undefined } as never,
+      { refreshLimits: () => Promise.resolve() } as never,
+    ),
   );
 
   try {
