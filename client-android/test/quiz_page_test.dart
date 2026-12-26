@@ -278,8 +278,10 @@ void main() {
 
     expect(find.text('call'), findsOneWidget);
     expect(find.text('选词'), findsOneWidget);
-    // 盲听下不给中文题干（图也已隐藏），否则听辨退化成看词拼词
+    // 盲听下不给中文题干、不渲染配图容器，否则听辨退化成看词拼词
     expect(find.text('测试'), findsNothing);
+    expect(find.byType(CachedNetworkImage), findsNothing);
+    expect(find.text('盲听模式 · 配图已隐藏'), findsNothing);
     expect(find.text('先听发音，再选出英文'), findsOneWidget);
   });
 

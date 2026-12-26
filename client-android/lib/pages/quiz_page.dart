@@ -1568,47 +1568,46 @@ class _FrontFace extends StatelessWidget {
                 letterSpacing: 0.1,
               ),
             ),
-          const SizedBox(height: 16),
-
-          // 场景图 16:9
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: AspectRatio(
-              aspectRatio: 16 / 9,
-              // 盲听模式隐藏配图：图由句子内容生成，会把题意直接泄露给「盲」听；
-              // 占位文案点明是模式行为，避免被当成「配图缺失」的 bug。
-              child: listen || question.imageUrl == null
-                  ? Container(
-                      color: colors.cardMuted,
-                      child: Center(
-                        child: Text(
-                          listen ? '盲听模式 · 配图已隐藏' : '配图缺失',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.inkFaint,
-                          ),
-                        ),
-                      ),
-                    )
-                  : CachedNetworkImage(
-                      imageUrl: staticUrl(question.imageUrl),
-                      fit: BoxFit.cover,
-                      fadeInDuration: Motion.normal,
-                      placeholder: (context, _) =>
-                          const ShimmerBox(height: double.infinity, radius: 0),
-                      errorWidget: (context, _, _) => Container(
+          // 场景图 16:9：盲听时不渲染配图区域（图由句子内容生成会泄露题意，也不留占位框占版面）
+          if (!listen) ...[
+            const SizedBox(height: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: question.imageUrl == null
+                    ? Container(
                         color: colors.cardMuted,
                         child: Center(
                           child: Text(
-                            '配图加载失败',
+                            '配图缺失',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colors.inkFaint,
                             ),
                           ),
                         ),
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: staticUrl(question.imageUrl),
+                        fit: BoxFit.cover,
+                        fadeInDuration: Motion.normal,
+                        placeholder: (context, _) =>
+                            const ShimmerBox(height: double.infinity, radius: 0),
+                        errorWidget: (context, _, _) => Container(
+                          color: colors.cardMuted,
+                          child: Center(
+                            child: Text(
+                              '配图加载失败',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colors.inkFaint,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 18),
 
           // 作答区

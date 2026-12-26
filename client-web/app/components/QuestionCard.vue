@@ -496,11 +496,13 @@ async function onSubmitReport(): Promise<void> {
           </h2>
         </div>
 
+        <!-- 盲听模式不渲染配图区域：图由句子内容生成会泄露题意，也不留占位框占版面 -->
         <div
+          v-if="!listen"
           class="aspect-video overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-black/5 dark:bg-slate-700 dark:ring-white/10"
         >
           <img
-            v-if="!listen && question.imageUrl && !imgError"
+            v-if="question.imageUrl && !imgError"
             :src="imageSrc"
             :alt="question.translationZh"
             width="1280"
@@ -511,10 +513,7 @@ async function onSubmitReport(): Promise<void> {
             decoding="async"
             @error="imgError = true"
           />
-          <!-- 盲听模式隐藏配图：图由句子内容生成，会泄露题意；文案点明是模式行为而非配图缺失 -->
-          <div v-else class="flex h-full items-center justify-center text-sm text-slate-400">
-            {{ listen ? '盲听模式 · 配图已隐藏' : '配图缺失' }}
-          </div>
+          <div v-else class="flex h-full items-center justify-center text-sm text-slate-400">配图缺失</div>
         </div>
 
         <!-- 作答区：拼词模式点词块，输入模式自己敲 -->
