@@ -5,8 +5,9 @@
  * 数据来源 GET /client/checkin/history（user_checkin 按日 upsert，天然只含有活动的日子）；
  * 没有记录的日子渲染成空格，不靠后端补日历。规则引擎产出，不消耗 AI 额度。
  *
- * 布局：CSS grid，列 = 周（53），行 = 星期（7，周一在顶）；格子用 title 显示日期与题数，
- * 不引入额外 tooltip 库。移动端横向可滚（外层 overflow-x-auto），不挤压页面宽度。
+ * 布局：CSS grid，列 = 周（53），行 = 星期（7，周一在顶）；鼠标移入格子即时显示
+ * 自定义浮层（日期 + 当天答题数 + 是否达标），不依赖原生 title 的延迟与样式，
+ * 也不引入 tooltip 库。移动端横向可滚（外层 overflow-x-auto），不挤压页面宽度。
  */
 import { computed } from 'vue';
 import { apiFetch } from '~/composables/useApi';
@@ -27,6 +28,23 @@ interface Cell {
 const days = ref<CheckinHistoryDay[]>([]);
 const loading = ref(true);
 const error = ref('');
+/** 当前悬停的格子（null = 不显示浮层）。 */
+const hovered = ref<Cell | null>(null);
+
+/** 浮层水平位置（px）：格子中心，左右留 60px 防止在首尾列溢出容器。 */
+const hoverLeft = computed(() => {
+  const cell = hovered.value;
+  if (!cell) return 0;
+  const raw = cell.week * 14 + 5.5;
+  return Math.min(Math.max(raw, 60), 53 * 14 - 60);
+});
+
+/** 浮层垂直位置（px）：位于对应格子上方，首行则落到格子下方避免被裁切。 */
+const hoverTop = computed(() => {
+  const cell = hovered.value;
+  if (!cell) return 0;
+  return cell.weekday === 0 ? 18 : cell.weekday * 14 - 26;
+});
 
 /** 格子强度 0~4：0 = 无活动，1~4 按当日题数分档（门槛跟每日目标对齐）。 */
 function levelOf(count: number, goalCount: number): number {
@@ -166,14 +184,31 @@ onMounted(async () => {
             </span>
           </div>
           <!-- 方格：grid-flow-col 让 7 天为一列向下排 -->
-          <div class="grid grid-flow-col grid-rows-7 gap-[3px]">
+          <div class="relative grid grid-flow-col grid-rows-7 gap-[3px]">
             <div
               v-for="cell in grid"
               :key="cell.date"
-              class="size-[11px] rounded-[2px] transition-opacity"
-              :class="[cell.inRange ? LEVEL_CLASS[levelOf(cell.doneCount, cell.goalCount)] : 'bg-transparent']"
-              :title="cell.inRange ? `${cell.date}：${cell.doneCount} 题${cell.completed ? '（已达标）' : ''}` : ''"
+              class="size-[11px] rounded-[2px] transition-all"
+              :class="[
+                cell.inRange ? LEVEL_CLASS[levelOf(cell.doneCount, cell.goalCount)] : 'bg-transparent',
+                cell.inRange && 'cursor-default hover:ring-1 hover:ring-slate-400 dark:hover:ring-slate-500',
+              ]"
+              :aria-label="
+                cell.inRange ? `${cell.date}：${cell.doneCount} 题${cell.completed ? '（已达标）' : ''}` : undefined
+              "
+              @mouseenter="hovered = cell.inRange ? cell : null"
+              @mouseleave="hovered = null"
             />
+            <!-- 悬停即时浮层：显示日期与当天答题数量（原生 title 延迟太久、样式也不可控） -->
+            <div
+              v-if="hovered"
+              class="pointer-events-none absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-medium text-white shadow-md dark:bg-slate-100 dark:text-slate-900"
+              :style="{ left: `${hoverLeft}px`, top: `${hoverTop}px` }"
+              data-testid="heatmap-tooltip"
+            >
+              {{ hovered.date }} · {{ hovered.doneCount }} 题
+              <span v-if="hovered.completed" class="ml-1 text-emerald-400 dark:text-emerald-600">已达标</span>
+            </div>
           </div>
         </div>
       </div>

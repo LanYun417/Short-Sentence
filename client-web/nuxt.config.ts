@@ -87,7 +87,7 @@ export default defineNuxtConfig({
       },
       // 兜底白名单：历史上只在 .ts 常量表里出现过的图标（正常已被 globInclude 覆盖，
       // 这里显式钉住，防止将来改动扫描配置时回归）。
-      icons: ['lucide:sprout', 'lucide:keyboard', 'lucide:blocks'],
+      icons: ['lucide:sprout', 'lucide:keyboard', 'lucide:blocks', 'lucide:coins'],
     },
   },
 
