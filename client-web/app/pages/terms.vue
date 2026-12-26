@@ -2,8 +2,11 @@
 /**
  * 用户协议（公开页，可被搜索引擎收录）。
  * 覆盖：服务内容、账号注册与安全、用户行为规范（含 UGC 规则）、知识产权、免责与变更、法律适用。
+ * 后台「参数管理 → 用户协议正文」非空时优先展示后台版本，空则回落下方内置协议。
  */
 const updatedAt = '2026-11-15';
+const { site } = useSiteFiling();
+const customContent = computed(() => (site.value?.termsContent ?? '').trim());
 
 usePageSeo({
   title: '用户协议',
@@ -40,7 +43,8 @@ useHead({
     <h1 class="text-xl font-bold text-slate-800 dark:text-slate-100">用户协议</h1>
     <p class="mt-1 text-xs text-slate-400">更新日期：{{ updatedAt }}</p>
 
-    <div class="mt-6 space-y-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+    <LegalContent v-if="customContent" :content="customContent" />
+    <div v-else class="mt-6 space-y-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
       <section>
         <h2 class="mb-2 text-base font-semibold text-slate-800 dark:text-slate-100">1. 协议的接受</h2>
         <p>

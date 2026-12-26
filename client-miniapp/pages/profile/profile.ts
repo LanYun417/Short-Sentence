@@ -4,6 +4,7 @@
  * 注销与导出是上线合规门槛（隐私政策承诺的能力），入口必须常驻且可用。
  */
 import { fetchTodayCheckin } from '../../services/checkin';
+import { fetchSiteConfig } from '../../services/site';
 import { fetchGamifyOverview } from '../../services/gamify';
 import { exportMyData, writeExportFile } from '../../services/profile';
 import type { ClientUserProfile } from '../../services/types';
@@ -88,6 +89,8 @@ interface ProfileData {
   streakText: string;
   achievementText: string;
   version: string;
+  /** 版权信息（后台 site.copyright，空串不展示） */
+  copyright: string;
   /** 是否已完成过一次资料加载（决定 onShow 是否静默刷新） */
   loaded: boolean;
   /** 未读公告数（通知入口上的小红点） */
@@ -119,6 +122,7 @@ Page<ProfileData, ProfileCustom>({
     streakText: '0',
     achievementText: '0',
     version: '1.0.0',
+    copyright: '',
     loaded: false,
     noticeUnread: 0,
     group1: menuGroup(1),
@@ -134,6 +138,12 @@ Page<ProfileData, ProfileCustom>({
       // 开发者工具早期版本没有该 API：保留默认版本号
     }
     this.setData({ version });
+    // 版权行（后台 site.copyright，拿不到就留空不展示）
+    void fetchSiteConfig().then((site) => {
+      if (site.copyright) {
+        this.setData({ copyright: site.copyright });
+      }
+    });
   },
 
   async onShow() {

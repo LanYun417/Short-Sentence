@@ -1,7 +1,10 @@
 /**
  * 隐私政策（小程序内可读版本，与 Web /privacy 口径一致）。
  * 登录页与「我的」页的《隐私政策》都跳这里，不能只留一行不可点的提示文案。
+ * 后台「参数管理 → 隐私政策正文」非空时优先展示后台版本，空则回落下方内置政策。
  */
+import { contentToSections, fetchSiteConfig } from '../../services/site';
+
 interface LegalSection {
   title: string;
   paragraphs: string[];
@@ -80,5 +83,13 @@ Page({
     title: '隐私政策',
     updatedAt: '2026-11-15',
     sections: SECTIONS,
+  },
+
+  async onLoad() {
+    const site = await fetchSiteConfig();
+    const content = site.privacyContent.trim();
+    if (content) {
+      this.setData({ sections: contentToSections(content) });
+    }
   },
 });

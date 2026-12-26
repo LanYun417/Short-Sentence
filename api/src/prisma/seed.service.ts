@@ -1719,6 +1719,24 @@ const CONFIG_SEEDS: ConfigSeed[] = [
     configValue: '',
     remark: '展示在客户端页脚（带盾牌图标），点击跳转全国互联网安全管理服务平台 beian.gov.cn；留空则不展示',
   },
+  {
+    configName: '版权信息',
+    configKey: 'site.copyright',
+    configValue: '',
+    remark: '展示在客户端页脚与 App「关于」弹窗的版权行，如「© 2026 蓝云 · 保留所有权利」；留空则不展示',
+  },
+  {
+    configName: '用户协议正文',
+    configKey: 'site.termsContent',
+    configValue: '',
+    remark: '自定义用户协议正文（纯文本，空行分段）；留空时客户端展示内置协议。修改后各端实时生效',
+  },
+  {
+    configName: '隐私政策正文',
+    configKey: 'site.privacyContent',
+    configValue: '',
+    remark: '自定义隐私政策正文（纯文本，空行分段）；留空时客户端展示内置政策。修改后各端实时生效',
+  },
   // 数据库日志按表保留条数上限（后台「参数管理」可调，超限分批删最旧记录）
   ...LOG_TABLES.map((table) => ({
     configName: LOG_ROW_LIMITS[table].configName,

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * 站点页脚：法务链接（用户协议 / 隐私政策）+ 备案号（ICP / 公安备案）。
+ * 站点页脚：法务链接（用户协议 / 隐私政策）+ 备案号（ICP / 公安备案）+ 版权行。
  *
- * 备案号来自后台「系统管理 → 参数管理」的 site.icp / site.policeIcp
- * （公开接口 /api/client/site 下发）；两个都为空时备案行不渲染。
+ * 备案号与版权来自后台「系统管理 → 参数管理」的 site.icp / site.policeIcp /
+ * site.copyright（公开接口 /api/client/site 下发）；对应项为空时不渲染。
  * 公安备案号带盾牌图标，点击跳全国互联网安全管理服务平台。
  *
  * 用在两处：
@@ -33,6 +33,7 @@ onMounted(ensureLoaded);
 
 const icp = computed(() => (site.value?.icp ?? '').trim());
 const policeIcp = computed(() => (site.value?.policeIcp ?? '').trim());
+const copyright = computed(() => (site.value?.copyright ?? '').trim());
 </script>
 
 <template>
@@ -65,5 +66,6 @@ const policeIcp = computed(() => (site.value?.policeIcp ?? '').trim());
         {{ policeIcp }}
       </a>
     </div>
+    <p v-if="copyright" class="mt-1.5">{{ copyright }}</p>
   </footer>
 </template>

@@ -424,10 +424,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
 /* ------------------------------ 关于弹窗 ------------------------------ */
 
-/// 「关于短句」弹窗：品牌 + 版本 + 简介 + 备案号。
+/// 「关于短句」弹窗：品牌 + 版本 + 简介 + 备案号 + 版权行。
 ///
-/// 备案号来自公开接口 /api/client/site（后台参数 site.icp / site.policeIcp），
-/// 两个都为空时不渲染该区块；接口失败时静默降级为只显示品牌信息。
+/// 备案号与版权来自公开接口 /api/client/site（后台参数 site.icp / site.policeIcp /
+/// site.copyright），都为空时不渲染该区块；接口失败时静默降级为只显示品牌信息。
+/// 用户协议 / 隐私政策走系统浏览器打开 Web 页，后台自定义正文由 Web 端渲染。
 class _AboutSheet extends ConsumerWidget {
   const _AboutSheet({required this.sheetContext});
 
@@ -439,6 +440,7 @@ class _AboutSheet extends ConsumerWidget {
     final site = ref.watch(siteConfigProvider).valueOrNull;
     final icp = site?.icp.trim() ?? '';
     final policeIcp = site?.policeIcp.trim() ?? '';
+    final copyright = site?.copyright.trim() ?? '';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
@@ -465,6 +467,15 @@ class _AboutSheet extends ConsumerWidget {
             style: Theme.of(sheetContext).textTheme.bodySmall
                 ?.copyWith(color: colors.inkSoft, height: 1.7),
           ),
+          if (copyright.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(
+              copyright,
+              textAlign: TextAlign.center,
+              style: Theme.of(sheetContext).textTheme.labelSmall
+                  ?.copyWith(color: colors.inkFaint),
+            ),
+          ],
           if (icp.isNotEmpty || policeIcp.isNotEmpty) ...<Widget>[
             const SizedBox(height: 16),
             if (icp.isNotEmpty)

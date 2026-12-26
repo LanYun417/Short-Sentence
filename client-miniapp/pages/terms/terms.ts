@@ -1,7 +1,10 @@
 /**
  * 用户协议（小程序内可读版本，与 Web /terms 口径一致）。
  * 与 privacy 共用同一套 WXML/WXSS 模板，内容由 data 驱动。
+ * 后台「参数管理 → 用户协议正文」非空时优先展示后台版本，空则回落下方内置协议。
  */
+import { contentToSections, fetchSiteConfig } from '../../services/site';
+
 interface LegalSection {
   title: string;
   paragraphs: string[];
@@ -82,5 +85,13 @@ Page({
     title: '用户协议',
     updatedAt: '2026-11-15',
     sections: SECTIONS,
+  },
+
+  async onLoad() {
+    const site = await fetchSiteConfig();
+    const content = site.termsContent.trim();
+    if (content) {
+      this.setData({ sections: contentToSections(content) });
+    }
   },
 });

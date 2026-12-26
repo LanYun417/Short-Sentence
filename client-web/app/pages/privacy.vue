@@ -3,8 +3,11 @@
  * 隐私政策（公开页，可被搜索引擎收录）。
  * 覆盖：收集的信息、用途、第三方服务、存储与安全、未成年人保护、注销、联系我们。
  * 修改时注意与实际数据流保持一致（账号 / 学习记录 / 反馈 / AI 生成内容 / 设备信息）。
+ * 后台「参数管理 → 隐私政策正文」非空时优先展示后台版本，空则回落下方内置政策。
  */
 const updatedAt = '2026-11-15';
+const { site } = useSiteFiling();
+const customContent = computed(() => (site.value?.privacyContent ?? '').trim());
 
 usePageSeo({
   title: '隐私政策',
@@ -41,7 +44,8 @@ useHead({
     <h1 class="text-xl font-bold text-slate-800 dark:text-slate-100">隐私政策</h1>
     <p class="mt-1 text-xs text-slate-400">更新日期：{{ updatedAt }}</p>
 
-    <div class="mt-6 space-y-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+    <LegalContent v-if="customContent" :content="customContent" />
+    <div v-else class="mt-6 space-y-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
       <section>
         <h2 class="mb-2 text-base font-semibold text-slate-800 dark:text-slate-100">1. 我们收集哪些信息</h2>
         <ul class="list-disc space-y-1.5 pl-5">

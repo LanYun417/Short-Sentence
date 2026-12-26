@@ -124,6 +124,7 @@
       <text class="legal-sep">·</text>
       <text class="legal-link" bindtap="onOpenPrivacy">隐私政策</text>
     </view>
+    <text wx:if="{{copyright}}" class="muted">{{copyright}}</text>
     <text class="muted">每日一句 · v{{version}}</text>
   </view>
 </view>
