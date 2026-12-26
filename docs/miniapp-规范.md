@@ -92,10 +92,11 @@ client-miniapp/
   `isFresh(scope, ttl)` + `markFresh(scope)` 做用户级节流，刷新时传 `silent` 保留旧数据、不弹错；
   答题、收藏、领卡等会改变统计的动作后调 `invalidateFresh()` 主动失效。
   这样从详情/刷题返回不会闪加载、丢滚动位置，也不会重复打接口。
-- **tabBar 是自定义浮动组件**（`custom-tab-bar/`，`app.json` 里 `tabBar.custom = true`）：
-  原生 tabBar 无法做悬浮、圆角与选中动效。四个 Tab 页必须在 `onShow` 调
-  `selectTabBar(this, index)`（`utils/tabbar.ts`）回写选中态，否则从二级页返回会高亮错位。
-  `.page` 已预留 `180rpx + safe-area` 底部空间，新增 tab 页不要再用固定高度遮挡内容。
+- **tabBar 是自定义停靠式底栏**（`custom-tab-bar/`，`app.json` 里 `tabBar.custom = true`）：
+  **对齐 Android App 的 AppTabBar**——通栏贴底、白色背景、方角、顶部一条细线，
+  选中项用品牌渐变胶囊滑动指示（白色图标/文字），不再是悬浮毛玻璃圆角胶囊。
+  四个 Tab 页必须在 `onShow` 调 `selectTabBar(this, index)`（`utils/tabbar.ts`）回写选中态，
+  否则从二级页返回会高亮错位。`.page` 已预留 `164rpx + safe-area` 底部空间，新增 tab 页不要再用固定高度遮挡内容。
 - **页面方法必须声明在 `Page<TData, TCustom>` 的 `TCustom` 里**，
   否则 `Page.Options` 的 excess property 检查会报错（类型即文档）。
 - WXML 里不要访问可能为 `null` 的对象的深层属性：用零值对象兜底
@@ -105,8 +106,10 @@ client-miniapp/
   实测 `widthFix` 在开发者工具模拟器里不绘制（元素有尺寸但不出图），
   且它依赖图片固有尺寸推算高度，图片慢加载时会把卡片顶得跳动。
 - 视觉令牌写在 `app.wxss` 的 `page {}` 里的 CSS 变量（`--brand` / `--ink` / `--line` /
-  `--violet` / `--coral` / `--mint` …）。设计方向是**柔光纸感**：雾蓝渐变底、大圆角白卡、
-  珊瑚/紫罗兰点缀；页面根节点可加 `.aurora` 光斑，但不要堆超过 2 个。
+  `--violet` / `--coral` / `--mint` …）。设计方向**对齐 Android App**（`docs/android-app-规范.md` §三）：
+  浅底 `#F5F7FB` + 顶部极淡品牌色雾、纯白卡（`--radius-lg: 48rpx`）+ 双层轻阴影 + 细描边；
+  按钮 32rpx 圆角（非胶囊）、分段控件为浅灰槽 + 白色滑动胶囊；页面根节点可加 `.aurora` 光斑，
+  但不要堆超过 2 个。
 
 ### 动效（app.wxss 里的 `ss-*` 令牌）
 

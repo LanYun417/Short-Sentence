@@ -1,8 +1,9 @@
 /**
  * 全局样式与设计令牌。
  *
- * 设计方向：柔光纸感（Soft Paper）——
- * 冷调雾蓝底 + 大圆角白卡 + 珊瑚/紫罗兰点缀，靠层次、留白和动效撑质感，
+ * 设计方向：对齐 Android App（`docs/android-app-规范.md` §三 设计语言）——
+ * 浅底（#F5F7FB + 顶部极淡品牌色雾）+ 纯白卡 + 品牌 sky→indigo→violet 渐变点缀；
+ * 卡片 24dp 圆角、双层轻阴影、细描边；按钮/分段/底栏与 App 同一套形状与动效。
  * 不引入任何构建期依赖，全部用 CSS 变量 + 原子类实现。
  */
 page {
@@ -10,40 +11,42 @@ page {
   --brand-deep: #0284c7;
   --brand-light: #38bdf8;
   --brand-soft: #e0f2fe;
+  --indigo: #6366f1;
   --violet: #8b5cf6;
   --violet-soft: #ede9fe;
-  --coral: #fb7185;
+  --coral: #f43f5e;
   --coral-soft: #ffe4e6;
   --mint: #2dd4bf;
   --mint-soft: #ccfbf1;
   --amber: #f59e0b;
   --amber-soft: #fef3c7;
-  --ink: #0b1220;
-  --ink-2: #475569;
+  --gold: #f59e0b;
+  --ink: #0f172a;
+  --ink-2: #64748b;
   --ink-3: #94a3b8;
-  --line: #e7edf5;
-  --line-strong: #dbe4ef;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
   --surface: #ffffff;
-  --surface-soft: #fbfcff;
-  --bg: #f3f6fb;
+  --surface-soft: #f2f5fa;
+  --bg: #f5f7fb;
+  --canvas-tint: #e8f1fe;
   --success: #10b981;
-  --danger: #ef4444;
+  --danger: #f43f5e;
   --warning: #f59e0b;
-  --radius-sm: 20rpx;
-  --radius: 30rpx;
-  --radius-lg: 40rpx;
-  --shadow-sm: 0 10rpx 30rpx -18rpx rgba(15, 23, 42, 0.28);
-  --shadow: 0 24rpx 60rpx -32rpx rgba(15, 23, 42, 0.36);
-  --shadow-lg: 0 40rpx 90rpx -40rpx rgba(15, 23, 42, 0.45);
+  --radius-sm: 24rpx;
+  --radius: 40rpx;
+  --radius-lg: 48rpx;
+  --radius-control: 32rpx;
+  --shadow-sm: 0 2rpx 4rpx rgba(15, 23, 42, 0.06), 0 12rpx 28rpx -16rpx rgba(15, 23, 42, 0.12);
+  --shadow: 0 2rpx 4rpx rgba(15, 23, 42, 0.05), 0 24rpx 48rpx -24rpx rgba(15, 23, 42, 0.12);
+  --shadow-lg: 0 4rpx 8rpx rgba(15, 23, 42, 0.06), 0 36rpx 72rpx -32rpx rgba(15, 23, 42, 0.18);
 
-  background:
-    radial-gradient(1100rpx 620rpx at 92% -8%, rgba(14, 165, 233, 0.2), transparent 62%),
-    radial-gradient(900rpx 560rpx at -12% 18%, rgba(139, 92, 246, 0.12), transparent 60%),
-    radial-gradient(760rpx 420rpx at 50% 108%, rgba(251, 113, 133, 0.08), transparent 65%), var(--bg);
+  /* 与 App 的 _CanvasWash 一致：纯色底 + 顶部一层极淡品牌色雾（42% 处淡出），不再铺三团彩色光斑 */
+  background: linear-gradient(180deg, rgba(232, 241, 254, 0.78) 0%, rgba(245, 247, 251, 0) 42%), var(--bg);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', Helvetica, sans-serif;
-  font-size: 30rpx;
-  line-height: 1.55;
+  font-size: 28rpx;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -61,8 +64,8 @@ scroll-view {
 
 .page {
   min-height: 100vh;
-  /* 给自定义浮动 TabBar 留出空间；非 Tab 页多出的留白也不突兀 */
-  padding: 28rpx 32rpx calc(180rpx + env(safe-area-inset-bottom));
+  /* 给停靠式底栏（132rpx + 安全区）留出空间 */
+  padding: 28rpx 32rpx calc(164rpx + env(safe-area-inset-bottom));
 }
 
 .row {
@@ -119,54 +122,54 @@ scroll-view {
 .card {
   position: relative;
   background: var(--surface);
-  border: 1rpx solid rgba(255, 255, 255, 0.9);
-  border-radius: var(--radius);
-  padding: 32rpx;
+  border: 1rpx solid rgba(226, 232, 240, 0.7);
+  border-radius: var(--radius-lg);
+  padding: 36rpx;
   box-shadow: var(--shadow);
 }
 
 .card-flat {
   background: var(--surface-soft);
-  border-radius: var(--radius);
-  padding: 32rpx;
-  border: 1rpx solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 36rpx;
+  border: 1rpx solid rgba(226, 232, 240, 0.7);
 }
 
 .glass {
-  background: rgba(255, 255, 255, 0.68);
-  border: 1rpx solid rgba(255, 255, 255, 0.86);
-  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1rpx solid rgba(226, 232, 240, 0.75);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
 }
 
 .surface {
   background: var(--surface);
-  border: 1rpx solid rgba(255, 255, 255, 0.9);
-  border-radius: 26rpx;
+  border: 1rpx solid rgba(226, 232, 240, 0.7);
+  border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
 }
 
 /* ---------------- 文字 ---------------- */
 
 .eyebrow {
-  font-size: 22rpx;
+  font-size: 20rpx;
   font-weight: 700;
-  letter-spacing: 3rpx;
-  color: var(--brand-deep);
+  letter-spacing: 2rpx;
+  color: var(--ink-3);
   text-transform: uppercase;
 }
 
 .title {
-  font-size: 46rpx;
-  font-weight: 800;
-  letter-spacing: -1rpx;
+  font-size: 44rpx;
+  font-weight: 700;
+  letter-spacing: -0.8rpx;
   line-height: 1.25;
 }
 
 .display {
-  font-size: 72rpx;
-  font-weight: 800;
-  letter-spacing: -3rpx;
+  font-size: 68rpx;
+  font-weight: 700;
+  letter-spacing: -1rpx;
   line-height: 1.1;
 }
 
@@ -197,29 +200,21 @@ scroll-view {
   white-space: nowrap;
 }
 
-/* 区块标题：左侧短竖条 + 标题 + 右侧说明 */
+/* 区块标题：与 App 小标题一致（无装饰竖条，靠字重与留白分层） */
 .section-head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 20rpx;
+  margin-bottom: 18rpx;
 }
 
 .section-title {
   display: flex;
   align-items: center;
-  gap: 14rpx;
-  font-size: 34rpx;
-  font-weight: 800;
-  letter-spacing: -1rpx;
-}
-
-.section-title::before {
-  content: '';
-  width: 8rpx;
-  height: 30rpx;
-  border-radius: 999rpx;
-  background: linear-gradient(180deg, var(--brand), var(--violet));
+  gap: 12rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  letter-spacing: -0.5rpx;
 }
 
 .section-note {
@@ -234,12 +229,13 @@ scroll-view {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100rpx;
+  height: 104rpx;
   padding: 0 44rpx;
   border: none;
-  border-radius: 999rpx;
+  border-radius: var(--radius-control);
   font-size: 32rpx;
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: 0.4rpx;
   line-height: 1;
   overflow: hidden;
 }
@@ -251,20 +247,7 @@ scroll-view {
 .btn-primary {
   background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 58%, #8b5cf6 100%);
   color: #ffffff;
-  box-shadow: 0 18rpx 40rpx -16rpx rgba(37, 99, 235, 0.65);
-}
-
-/* 主按钮高光扫过：慢速循环，不抢内容 */
-.btn-primary::before {
-  content: '';
-  position: absolute;
-  top: -20%;
-  left: 0;
-  width: 34%;
-  height: 140%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
-  transform: translateX(-180%) skewX(-18deg);
-  animation: ss-sheen 3.6s ease-in-out infinite;
+  box-shadow: 0 16rpx 36rpx -14rpx rgba(99, 102, 241, 0.3);
 }
 
 .btn-primary:active {
@@ -272,15 +255,15 @@ scroll-view {
 }
 
 .btn-ghost {
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--surface);
   color: var(--ink);
-  border: 1rpx solid var(--line-strong);
-  box-shadow: var(--shadow-sm);
+  border: 1rpx solid var(--line);
+  box-shadow: none;
 }
 
 .btn-disabled {
-  background: #cbd5e1;
-  color: #ffffff;
+  background: #f2f5fa;
+  color: var(--ink-3);
   box-shadow: none;
 }
 
@@ -386,29 +369,31 @@ scroll-view {
 
 .tabs {
   display: flex;
-  gap: 6rpx;
+  gap: 4rpx;
   padding: 8rpx;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1rpx solid rgba(255, 255, 255, 0.9);
-  border-radius: 24rpx;
-  box-shadow: var(--shadow-sm);
+  background: var(--surface-soft);
+  border: 1rpx solid rgba(226, 232, 240, 0.8);
+  border-radius: 999rpx;
 }
 
 .tab {
   flex: 1;
-  padding: 18rpx 0;
+  padding: 16rpx 0;
   font-size: 26rpx;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink-2);
   text-align: center;
-  border-radius: 18rpx;
-  transition: all 0.22s ease;
+  border-radius: 999rpx;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .tab-active {
-  color: #ffffff;
-  background: linear-gradient(135deg, #0ea5e9, #6366f1);
-  box-shadow: 0 10rpx 24rpx -12rpx rgba(37, 99, 235, 0.7);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 6rpx 20rpx rgba(15, 23, 42, 0.1);
 }
 
 /* ---------------- 通用：列表 ---------------- */
@@ -417,14 +402,14 @@ scroll-view {
   margin-top: 24rpx;
   overflow: hidden;
   background: var(--surface);
-  border: 1rpx solid rgba(255, 255, 255, 0.9);
-  border-radius: var(--radius);
+  border: 1rpx solid rgba(226, 232, 240, 0.7);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
 }
 
 .list-row {
   padding: 28rpx 30rpx;
-  border-bottom: 1rpx solid #f1f5f9;
+  border-bottom: 1rpx solid #eef2f7;
   transition: background 0.18s ease;
 }
 
@@ -443,7 +428,7 @@ scroll-view {
   font-size: 24rpx;
   font-weight: 600;
   color: var(--ink-2);
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--surface);
   border: 1rpx solid var(--line);
   border-radius: 999rpx;
   transition: all 0.18s ease;

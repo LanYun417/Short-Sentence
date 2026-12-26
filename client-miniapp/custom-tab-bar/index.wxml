@@ -1,17 +1,22 @@
 <view class="bar">
-  <view
-    wx:for="{{list}}"
-    wx:key="pagePath"
-    class="item {{selected === index ? 'item-on' : ''}}"
-    data-index="{{index}}"
-    bindtap="onTap"
-    hover-class="item-hover"
-    hover-stay-time="60"
-  >
-    <view class="icon-wrap">
-      <image class="icon" src="{{selected === index ? item.activeIcon : item.icon}}" mode="aspectFit" />
+  <view class="bar-inner">
+    <!-- 滑动胶囊（与 App 底栏同款）：选中项下方一块品牌渐变胶囊平滑滑过去 -->
+    <view class="indicator" style="transform: translateX({{selected * 100}}%)">
+      <view class="indicator-pill"></view>
     </view>
-    <text class="label">{{item.text}}</text>
-    <view wx:if="{{selected === index}}" class="dot"></view>
+    <view
+      wx:for="{{list}}"
+      wx:key="pagePath"
+      class="item {{selected === index ? 'item-on' : ''}}"
+      data-index="{{index}}"
+      bindtap="onTap"
+      hover-class="item-hover"
+      hover-stay-time="60"
+    >
+      <view class="icon-wrap">
+        <image class="icon" src="{{selected === index ? item.activeIcon : item.icon}}" mode="aspectFit" />
+      </view>
+      <text class="label">{{item.text}}</text>
+    </view>
   </view>
 </view>

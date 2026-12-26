@@ -33,7 +33,7 @@
   ],
   "window": {
     "backgroundTextStyle": "dark",
-    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarBackgroundColor": "#f5f7fb",
     "navigationBarTitleText": "每日一句",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#f5f7fb"
