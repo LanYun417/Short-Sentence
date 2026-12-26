@@ -7264,10 +7264,18 @@ export const API_DOCS: ApiDocGroup[] = [
                 "zh": "示例值"
               }
             ]
+          },
+          {
+            "name": "scriptRounds",
+            "in": "body",
+            "type": "unknown[]",
+            "required": false,
+            "description": "固定选项剧本（AI 预生成/后台审核后提交；深度校验在 service）",
+            "example": []
           }
         ],
         "examples": {
-          "curl": "curl -X POST \"http://localhost:3000/api/stages/stories\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"scriptId\": 1,\n      \"title\": \"示例值\",\n      \"intro\": \"示例值\",\n      \"outro\": \"示例值\",\n      \"userRole\": \"示例值\",\n      \"setting\": \"示例值\",\n      \"goal\": \"示例值\",\n      \"minTurns\": 1,\n      \"maxTurns\": 1,\n      \"target\": 1,\n      \"rewardXp\": 1,\n      \"roles\": [],\n      \"opening\": [],\n      \"starterHints\": []\n    }'",
+          "curl": "curl -X POST \"http://localhost:3000/api/stages/stories\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"scriptId\": 1,\n      \"title\": \"示例值\",\n      \"intro\": \"示例值\",\n      \"outro\": \"示例值\",\n      \"userRole\": \"示例值\",\n      \"setting\": \"示例值\",\n      \"goal\": \"示例值\",\n      \"minTurns\": 1,\n      \"maxTurns\": 1,\n      \"target\": 1,\n      \"rewardXp\": 1,\n      \"roles\": [],\n      \"opening\": [],\n      \"starterHints\": [],\n      \"scriptRounds\": []\n    }'",
           "requestBody": {
             "scriptId": 1,
             "title": "示例值",
@@ -7282,7 +7290,34 @@ export const API_DOCS: ApiDocGroup[] = [
             "rewardXp": 1,
             "roles": [],
             "opening": [],
-            "starterHints": []
+            "starterHints": [],
+            "scriptRounds": []
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/api/stages/stories/:id/generate-rounds",
+        "summary": "为指定关卡生成/重新生成固定选项剧本（6~12 轮，5 选 1）",
+        "permission": [
+          "stage:handle"
+        ],
+        "isPublic": false,
+        "action": "情景闯关 · 生成固定剧本",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "1"
+          }
+        ],
+        "examples": {
+          "curl": "curl -X POST \"http://localhost:3000/api/stages/stories/1/generate-rounds\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "pathParams": {
+            "id": "1"
           }
         }
       },
@@ -7346,6 +7381,32 @@ export const API_DOCS: ApiDocGroup[] = [
           "curl": "curl -X POST \"http://localhost:3000/api/stages/stories/ai-generate\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"scriptId\": 1\n    }'",
           "requestBody": {
             "scriptId": 1
+          }
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/api/stages/stories/generate-rounds",
+        "summary": "批量补齐缺失的固定选项剧本（静态路由，必须声明在 stories/:id 之前）",
+        "permission": [
+          "stage:handle"
+        ],
+        "isPublic": false,
+        "action": "情景闯关 · 批量生成固定剧本",
+        "params": [
+          {
+            "name": "force",
+            "in": "body",
+            "type": "boolean",
+            "required": false,
+            "description": "",
+            "example": true
+          }
+        ],
+        "examples": {
+          "curl": "curl -X POST \"http://localhost:3000/api/stages/stories/generate-rounds\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"force\": true\n    }'",
+          "requestBody": {
+            "force": true
           }
         }
       },
@@ -7604,10 +7665,18 @@ export const API_DOCS: ApiDocGroup[] = [
                 "zh": "示例值"
               }
             ]
+          },
+          {
+            "name": "scriptRounds",
+            "in": "body",
+            "type": "unknown[]",
+            "required": false,
+            "description": "固定选项剧本（传新值即整体覆盖；不传保持不变）",
+            "example": []
           }
         ],
         "examples": {
-          "curl": "curl -X PUT \"http://localhost:3000/api/stages/stories/1\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"scriptId\": 1,\n      \"title\": \"示例值\",\n      \"intro\": \"示例值\",\n      \"outro\": \"示例值\",\n      \"userRole\": \"示例值\",\n      \"setting\": \"示例值\",\n      \"goal\": \"示例值\",\n      \"minTurns\": 1,\n      \"maxTurns\": 1,\n      \"target\": 1,\n      \"rewardXp\": 1,\n      \"roles\": [],\n      \"opening\": [],\n      \"starterHints\": []\n    }'",
+          "curl": "curl -X PUT \"http://localhost:3000/api/stages/stories/1\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"scriptId\": 1,\n      \"title\": \"示例值\",\n      \"intro\": \"示例值\",\n      \"outro\": \"示例值\",\n      \"userRole\": \"示例值\",\n      \"setting\": \"示例值\",\n      \"goal\": \"示例值\",\n      \"minTurns\": 1,\n      \"maxTurns\": 1,\n      \"target\": 1,\n      \"rewardXp\": 1,\n      \"roles\": [],\n      \"opening\": [],\n      \"starterHints\": [],\n      \"scriptRounds\": []\n    }'",
           "pathParams": {
             "id": "1"
           },
@@ -7625,7 +7694,8 @@ export const API_DOCS: ApiDocGroup[] = [
             "rewardXp": 1,
             "roles": [],
             "opening": [],
-            "starterHints": []
+            "starterHints": [],
+            "scriptRounds": []
           }
         }
       },
@@ -11753,6 +11823,41 @@ export const API_DOCS: ApiDocGroup[] = [
       },
       {
         "method": "POST",
+        "path": "/api/client/stages/:id/dialogue/answer",
+        "summary": "选择回答（当前玩法）：选对进入下一轮，选错原地重选，错满 3 次本关失败",
+        "permission": [],
+        "isPublic": false,
+        "action": "",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "description": "",
+            "example": "1"
+          },
+          {
+            "name": "optionId",
+            "in": "body",
+            "type": "number",
+            "required": true,
+            "description": "",
+            "example": 1
+          }
+        ],
+        "examples": {
+          "curl": "curl -X POST \"http://localhost:3000/api/client/stages/1/dialogue/answer\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"optionId\": 1\n    }'",
+          "pathParams": {
+            "id": "1"
+          },
+          "requestBody": {
+            "optionId": 1
+          }
+        }
+      },
+      {
+        "method": "POST",
         "path": "/api/client/stages/:id/dialogue/end",
         "summary": "主动结束对话",
         "permission": [],
@@ -11778,7 +11883,7 @@ export const API_DOCS: ApiDocGroup[] = [
       {
         "method": "POST",
         "path": "/api/client/stages/:id/dialogue/messages",
-        "summary": "发一句 → 1~3 个角色回应 → 可能结束并给出复盘",
+        "summary": "@deprecated 旧版自由输入（已停用，调用返回 400）",
         "permission": [],
         "isPublic": false,
         "action": "",

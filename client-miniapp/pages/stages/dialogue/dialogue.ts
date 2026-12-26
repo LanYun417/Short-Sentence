@@ -1,16 +1,21 @@
 /**
- * 关卡对话：用户与 1~3 个 AI 角色围绕目标进行英语角色扮演。
+ * 关卡对话（固定 5 选 1 玩法）。
  *
- * 规则（服务端权威）：
- * - 通关 = 聊够 minTurns 轮 **且** 模型判定目标达成；
- * - 达到 maxTurns 仍未达成 → 本局结束但可重来；
- * - 翻译开关随每条消息上送（服务端 translationUsed 粘性），全程关翻译有额外加成。
- *
- * 注意：翻译开关走 `POST /:id/dialogue/translation`（后端为小程序留的 PATCH 别名），
- * 因为 wx.request 不支持 PATCH；发消息时也会带 showTranslation 作兜底。
+ * 规则（服务端权威，游玩时不调用 AI）：
+ * - 每关 6~12 轮，每轮 NPC 说 1~2 句，玩家从 5 个预生成选项里选出正确回答；
+ * - 选对推进下一轮，最后一轮选对即通关；
+ * - 选错原地重选并累计错误，累计 3 次答错判闯关失败，需重新开始；
+ * - 翻译开关走 `POST /:id/dialogue/translation`（后端为小程序留的 PATCH 别名），
+ *   关掉翻译通关经验 +50%（服务端按作答时是否开着翻译判定）。
  */
-import { claimStage, endDialogue, sendStageMessage, setStageTranslation, startDialogue } from '../../../services/stage';
-import type { StageDialogueHint, StageDialogueView } from '../../../services/types';
+import {
+  answerStageOption,
+  claimStage,
+  endDialogue,
+  setStageTranslation,
+  startDialogue,
+} from '../../../services/stage';
+import type { StageDialogueView } from '../../../services/types';
 import { isLoggedIn, sessionReady } from '../../../utils/auth';
 import { haptic, showError, toast, toastSuccess } from '../../../utils/feedback';
 import { goLogin } from '../../../utils/nav';
@@ -25,23 +30,36 @@ interface Bubble {
   zh: string;
 }
 
+/** 一个候选回答（视图模型）。 */
+interface OptionView {
+  id: number;
+  label: string;
+  en: string;
+  zh: string;
+}
+
 interface DialogueData {
   stageId: number;
   title: string;
   goal: string;
   intro: string;
   messages: Bubble[];
-  hints: StageDialogueHint[];
+  options: OptionView[];
   showTranslation: boolean;
-  input: string;
   turnCount: number;
+  totalRounds: number;
   minTurns: number;
   maxTurns: number;
-  sending: boolean;
+  wrongCount: number;
+  maxWrong: number;
+  wrongOptionId: number;
+  wrongTip: string;
+  submitting: boolean;
   loading: boolean;
   errorText: string;
   ended: boolean;
   cleared: boolean;
+  failed: boolean;
   summary: string;
   highlights: string[];
   improvements: string[];
@@ -64,9 +82,7 @@ interface DialogueCustom {
     contentEn: string;
     contentZh: string | null;
   }): Bubble;
-  onInput(event: WechatMiniprogram.CustomEvent<{ value: string }>): void;
-  onPickHint(event: WechatMiniprogram.TouchEvent): void;
-  onSend(): Promise<void>;
+  onPickOption(event: WechatMiniprogram.TouchEvent): Promise<void>;
   onToggleTranslation(): void;
   onEnd(): void;
   doEnd(): Promise<void>;
@@ -76,6 +92,8 @@ interface DialogueCustom {
   onRetry(): void;
 }
 
+const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E'];
+
 Page<DialogueData, DialogueCustom>({
   data: {
     stageId: 0,
@@ -83,17 +101,22 @@ Page<DialogueData, DialogueCustom>({
     goal: '',
     intro: '',
     messages: [],
-    hints: [],
+    options: [],
     showTranslation: true,
-    input: '',
     turnCount: 0,
+    totalRounds: 0,
     minTurns: 0,
     maxTurns: 0,
-    sending: false,
+    wrongCount: 0,
+    maxWrong: 3,
+    wrongOptionId: -1,
+    wrongTip: '',
+    submitting: false,
     loading: true,
     errorText: '',
     ended: false,
     cleared: false,
+    failed: false,
     summary: '',
     highlights: [],
     improvements: [],
@@ -120,9 +143,9 @@ Page<DialogueData, DialogueCustom>({
     await this.load(false);
   },
 
-  /** 进入 / 重开一局。 */
+  /** 进入 / 重新开始一局。 */
   async load(restart: boolean) {
-    this.setData({ loading: true, errorText: '' });
+    this.setData({ loading: true, errorText: '', wrongOptionId: -1, wrongTip: '' });
     try {
       const view = await startDialogue(this.stageId, restart);
       this.applyView(view);
@@ -142,19 +165,30 @@ Page<DialogueData, DialogueCustom>({
     this.seq = 0;
     const messages = view.messages.map((message) => this.toBubble(message));
     const ended = view.status !== 'active';
+    const round = !ended && view.currentRound ? view.currentRound : null;
+    const options: OptionView[] = (round?.options ?? []).map((option, index) => ({
+      id: option.id,
+      label: OPTION_LABELS[index] ?? String(index + 1),
+      en: option.en,
+      zh: option.zh,
+    }));
     this.setData({
       title: view.title,
       goal: view.goal,
       intro: view.intro,
       messages,
-      hints: view.hints ?? [],
+      options,
       showTranslation: view.showTranslation !== false,
       turnCount: view.turnCount,
+      totalRounds: view.totalRounds ?? round?.total ?? 0,
       minTurns: view.minTurns,
       maxTurns: view.maxTurns,
+      wrongCount: view.wrongCount ?? 0,
+      maxWrong: view.maxWrong ?? 3,
       loading: false,
       ended,
       cleared: view.cleared,
+      failed: view.status === 'failed',
       summary: view.summary || view.feedback?.summary || '',
       highlights: view.feedback?.highlights ?? [],
       improvements: view.feedback?.improvements ?? [],
@@ -195,80 +229,38 @@ Page<DialogueData, DialogueCustom>({
     };
   },
 
-  /** 输入框。 */
-  onInput(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    this.setData({ input: event.detail.value });
-  },
-
-  /** 点候选短句填入输入框（不直接发送，留给用户改）。 */
-  onPickHint(event: WechatMiniprogram.TouchEvent) {
-    const en = String(event.currentTarget.dataset.en ?? '');
-    if (en) {
-      this.setData({ input: en });
-    }
-  },
-
-  /** 发送一句。 */
-  async onSend() {
-    if (this.data.sending || this.data.ended) {
+  /** 点选一个回答提交判题。 */
+  async onPickOption(event: WechatMiniprogram.TouchEvent) {
+    if (this.data.submitting || this.data.ended) {
       return;
     }
-    const content = this.data.input.trim();
-    if (!content) {
-      toast('先说点什么吧');
+    const id = Number(event.currentTarget.dataset.id);
+    if (!Number.isInteger(id)) {
       return;
     }
-    if (!/[A-Za-z0-9]/.test(content)) {
-      toast('这一关请用英语说一句');
-      return;
-    }
-
-    // 乐观追加用户气泡
-    const optimistic = this.toBubble({ role: 'user', speaker: null, contentEn: content, contentZh: null });
-    const messages = this.data.messages.concat(optimistic);
-    this.setData({
-      messages,
-      input: '',
-      sending: true,
-      anchor: `m${messages.length - 1}`,
-    });
-
+    this.setData({ submitting: true, wrongTip: '' });
     try {
-      const result = await sendStageMessage(this.stageId, content, this.data.showTranslation);
-      const replies = result.replies.map((reply) =>
-        this.toBubble({
-          role: 'npc',
-          speaker: reply.speaker,
-          contentEn: reply.contentEn,
-          contentZh: reply.contentZh,
-        }),
-      );
-      const next = this.data.messages.concat(replies);
-      this.setData({
-        messages: next,
-        hints: result.hints ?? [],
-        turnCount: result.turnCount,
-        sending: false,
-        ended: result.ended,
-        cleared: result.cleared,
-        summary: result.summary || result.feedback?.summary || '',
-        highlights: result.feedback?.highlights ?? [],
-        improvements: result.feedback?.improvements ?? [],
-        anchor: `m${next.length - 1}`,
-      });
-      haptic('light');
-      if (result.cleared) {
-        toastSuccess('目标达成');
+      const result = await answerStageOption(this.stageId, id);
+      this.applyView(result.view);
+      if (!result.correct && !result.failed) {
+        this.setData({
+          wrongOptionId: id,
+          wrongTip: `这个回答不太合适，再想想（已错 ${result.view.wrongCount ?? 0}/${result.view.maxWrong ?? 3}）`,
+        });
+        haptic('light');
+      } else {
+        this.setData({ wrongOptionId: -1, wrongTip: '' });
+        if (result.failed) {
+          toast('闯关失败，重新开始吧');
+        } else if (result.view.cleared) {
+          haptic('medium');
+          toastSuccess('通关成功');
+        }
       }
     } catch (error) {
-      // 发送失败：回滚这条气泡并还原输入，避免与服务端历史不一致
-      this.setData({
-        messages: this.data.messages.filter((item) => item.key !== optimistic.key),
-        input: content,
-        sending: false,
-        anchor: this.data.messages.length > 0 ? `m${this.data.messages.length - 1}` : '',
-      });
-      showError(error, '发送失败，请重试');
+      showError(error, '提交失败，请重试');
+    } finally {
+      this.setData({ submitting: false });
     }
   },
 
@@ -277,16 +269,16 @@ Page<DialogueData, DialogueCustom>({
     const show = !this.data.showTranslation;
     this.setData({ showTranslation: show });
     void setStageTranslation(this.stageId, show).catch(() => {
-      // 持久化失败不打断当前操作：下一条消息仍会再带一次 showTranslation
+      // 持久化失败不打断当前操作
     });
   },
 
-  /** 主动结束对话。 */
+  /** 主动放弃本关。 */
   onEnd() {
     wx.showModal({
-      title: '结束本局',
-      content: '结束后本局不计通关，可以重新开始。确定结束？',
-      confirmText: '结束',
+      title: '放弃本关',
+      content: '放弃后本局不计通关，可以重新开始。确定放弃？',
+      confirmText: '放弃',
       success: (res) => {
         if (!res.confirm) {
           return;
@@ -325,7 +317,7 @@ Page<DialogueData, DialogueCustom>({
     }
   },
 
-  /** 再来一局。 */
+  /** 重新开始一局。 */
   onRestart() {
     void this.load(true);
   },

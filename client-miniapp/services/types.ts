@@ -312,13 +312,33 @@ export interface StageDialogueSummary {
   improvements: string[];
 }
 
+/** 某一轮的候选回答（id 为原始下标，用于提交判题）。 */
+export interface StageRoundOption {
+  id: number;
+  en: string;
+  zh: string;
+}
+
+/** 当前待作答的一轮（固定 5 选 1）。 */
+export interface StageRoundView {
+  index: number;
+  total: number;
+  npc: Array<{ speaker: string; contentEn: string; contentZh: string }>;
+  options: StageRoundOption[];
+}
+
 /** 对话会话视图（进入关卡时返回）。 */
 export interface StageDialogueView {
   sessionId: number;
   status: string;
+  mode?: 'choice';
   turnCount: number;
   goalReached: boolean;
   cleared: boolean;
+  totalRounds?: number;
+  wrongCount?: number;
+  maxWrong?: number;
+  currentRound?: StageRoundView | null;
   showTranslation: boolean;
   hints: StageDialogueHint[];
   title: string;
@@ -330,6 +350,13 @@ export interface StageDialogueView {
   messages: StageDialogueMessage[];
   summary: string | null;
   feedback: StageDialogueSummary | null;
+}
+
+/** 选择一次回答的结果。 */
+export interface StageAnswerResult {
+  correct: boolean;
+  failed: boolean;
+  view: StageDialogueView;
 }
 
 /** 一轮对话的结果。 */

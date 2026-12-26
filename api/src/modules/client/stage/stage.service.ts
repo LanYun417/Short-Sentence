@@ -20,6 +20,15 @@ import {
   type StageDialogueReply,
   type StageDialogueSummary,
 } from '../../../common/ai/text-chat.provider.js';
+import {
+  STAGE_MAX_ROUNDS,
+  STAGE_MAX_WRONG,
+  STAGE_MIN_ROUNDS,
+  parseStageRounds,
+  shuffledOptionOrder,
+  validateStageRounds,
+  type StageRound,
+} from '../../../common/stage/stage-rounds.js';
 import { withRetry } from '../../../common/ai/concurrency.js';
 import type { StageStoryDraft } from '../../../common/ai/ai.types.js';
 import { AppException } from '../../../common/exception/app.exception.js';
@@ -28,7 +37,6 @@ import { GamifyService } from '../gamify/gamify.service.js';
 import {
   STAGE_COVER_STYLE_SUFFIX,
   STAGE_STORIES,
-  stageRoleOf,
   type StageLine,
   type StageRole,
   type StageStory,
@@ -181,16 +189,55 @@ export interface StageDialogueMessageView {
   createdAt: string;
 }
 
+/** 选项视图（id = 原始下标，用于作答判题；正确项不提前下发）。 */
+export interface StageRoundOptionView {
+  id: number;
+  en: string;
+  zh: string;
+}
+
+/** 一轮选项题视图。 */
+export interface StageRoundView {
+  /** 当前第几轮（0 起） */
+  index: number;
+  /** 总轮数 */
+  total: number;
+  /** 本轮 NPC 台词 */
+  npc: Array<{ speaker: string; contentEn: string; contentZh: string }>;
+  /** 本轮的 5 个选项（按会话确定性打乱顺序） */
+  options: StageRoundOptionView[];
+}
+
+/** 选择一次回答的结果。 */
+export interface StageAnswerResult {
+  /** 是否选对 */
+  correct: boolean;
+  /** 是否因累计答错达到上限而闯关失败 */
+  failed: boolean;
+  /** 作答后的最新会话视图（含当前轮/失败/通关状态与复盘） */
+  view: StageDialogueView;
+}
+
 /** 对话会话视图（进入关卡时返回）。 */
 export interface StageDialogueView {
   sessionId: number;
   status: string;
+  /** 玩法模式：choice = 固定 5 选 1（当前唯一玩法） */
+  mode: 'choice';
   turnCount: number;
   goalReached: boolean;
   cleared: boolean;
+  /** 总轮数（= 固定剧本轮数） */
+  totalRounds: number;
+  /** 本局累计答错次数 */
+  wrongCount: number;
+  /** 答错次数上限（达到即闯关失败） */
+  maxWrong: number;
+  /** 当前待作答的一轮（已结束/失败时为 null） */
+  currentRound: StageRoundView | null;
   /** 当前是否显示中文翻译（用户偏好，刷新后回显） */
   showTranslation: boolean;
-  /** 当前候选英文短句（含中文；续聊/刷新时回显，避免丢失） */
+  /** 兼容字段（选项玩法不再下发动态短句，恒为空数组） */
   hints: StageDialogueHint[];
   title: string;
   intro: string;
@@ -238,38 +285,6 @@ function parseFeedback(raw: string | null): StageDialogueSummary | null {
   } catch {
     return null;
   }
-}
-
-/**
- * 从 DB 存的 JSON 字符串还原候选短句。
- * 兼容旧数据：存量 `last_hints` 是纯字符串数组，映射成 `{en, zh: ''}`——
- * zh 为空时前端不显示悬停翻译，而不是把候选丢掉。坏数据回落到剧情 starterHints。
- */
-function parseHints(raw: string | null, fallback: StageDialogueHint[]): StageDialogueHint[] {
-  if (!raw) return fallback;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      const out: StageDialogueHint[] = [];
-      for (const item of parsed) {
-        if (out.length >= 3) break;
-        if (typeof item === 'string') {
-          const en = item.trim();
-          if (en && /[A-Za-z]/.test(en)) out.push({ en: en.slice(0, 80), zh: '' });
-          continue;
-        }
-        if (typeof item !== 'object' || item === null) continue;
-        const { en, zh } = item as Record<string, unknown>;
-        if (typeof en === 'string' && en.trim() && /[A-Za-z]/.test(en)) {
-          out.push({ en: en.trim().slice(0, 80), zh: typeof zh === 'string' ? zh.trim().slice(0, 100) : '' });
-        }
-      }
-      if (out.length > 0) return out;
-    }
-  } catch {
-    // 落到 fallback
-  }
-  return fallback;
 }
 
 @Injectable()
@@ -720,6 +735,9 @@ export class StageService {
 
   /** stage_story 行 → 对话链路用的剧情结构（Json 字段做兜底解析，坏数据不炸整页）。 */
   private toStory(row: StageStoryRow): StageStory {
+    const roles = Array.isArray(row.roles) ? (row.roles as unknown as StageRole[]) : [];
+    const roleNames = new Set(roles.map((role) => role.nameEn));
+    const checked = validateStageRounds(row.scriptRounds, roleNames);
     return {
       // 剧情结构里 chapter/category 已无业务含义（层级改由 script 承载），保留字段以兼容对话 prompt
       chapter: '',
@@ -734,11 +752,12 @@ export class StageService {
       maxTurns: row.maxTurns,
       target: row.target,
       rewardXp: row.rewardXp,
-      roles: Array.isArray(row.roles) ? (row.roles as unknown as StageRole[]) : [],
+      roles,
       opening: Array.isArray(row.opening) ? (row.opening as unknown as StageLine[]) : [],
       starterHints: Array.isArray(row.starterHints)
         ? (row.starterHints as unknown as Array<{ en: string; zh: string }>)
         : [],
+      rounds: checked.ok ? checked.rounds : ([] as StageRound[]),
     };
   }
 
@@ -973,6 +992,8 @@ export class StageService {
           starterHints: Array.isArray(row.starterHints)
             ? (row.starterHints as unknown as Array<{ en: string; zh: string }>)
             : [],
+          scriptRounds: parseStageRounds(row.scriptRounds),
+          roundCount: parseStageRounds(row.scriptRounds).length,
           sort: row.sort,
           status: row.status,
           sessionCount: sessionOf.get(String(row.id)) ?? 0,
@@ -992,15 +1013,40 @@ export class StageService {
   /** 后台-新增关卡：落到该剧本 sort 末尾。 */
   async createStory(input: CreateStageStoryInput): Promise<{ id: number }> {
     const data = await this.validateStoryInput(input);
+    const rounds = this.validateSubmittedRounds(input, input.roles, new Set(input.roles.map((role) => role.nameEn)));
     const last = await this.prisma.stageStory.aggregate({
       where: { scriptId: BigInt(input.scriptId) },
       _max: { sort: true },
     });
     const row = await this.prisma.stageStory.create({
-      data: { ...data, sort: (last._max.sort ?? 0) + 1, status: 1 } as never,
+      data: {
+        ...data,
+        ...(rounds ? { scriptRounds: rounds as never } : {}),
+        sort: (last._max.sort ?? 0) + 1,
+        status: 1,
+      } as never,
     });
     this.logger.log(`[Stage] 新增关卡 #${row.id}「${row.title}」（剧本 ${input.scriptId}）`);
     return { id: Number(row.id) };
+  }
+
+  /** 校验后台提交的固定剧本（未提供返回 undefined；不合法抛 400）。 */
+  private validateSubmittedRounds(
+    input: { scriptRounds?: unknown },
+    roles: StageRole[],
+    roleNames: Set<string>,
+  ): StageRound[] | undefined {
+    if (input.scriptRounds === undefined) {
+      return undefined;
+    }
+    const checked = validateStageRounds(input.scriptRounds, roleNames);
+    if (!checked.ok) {
+      throw AppException.badRequest(`固定剧本不合法：${checked.error}`);
+    }
+    if (roles.length === 0) {
+      throw AppException.badRequest('请先配置出场角色');
+    }
+    return checked.rounds;
   }
 
   /** 后台-编辑关卡：未提交字段回落到旧值，再整体校验；允许换剧本。 */
@@ -1027,7 +1073,14 @@ export class StageService {
       }>,
     };
     const data = await this.validateStoryInput(merged);
-    await this.prisma.stageStory.update({ where: { id: row.id }, data: data as never });
+    const rounds =
+      input.scriptRounds !== undefined
+        ? this.validateSubmittedRounds(input, merged.roles, new Set(merged.roles.map((role) => role.nameEn)))
+        : undefined;
+    await this.prisma.stageStory.update({
+      where: { id: row.id },
+      data: { ...data, ...(rounds ? { scriptRounds: rounds as never } : {}) } as never,
+    });
     this.logger.log(`[Stage] 编辑关卡 #${row.id}「${row.title}」`);
   }
 
@@ -1069,7 +1122,9 @@ export class StageService {
    * 后台-AI 生成关卡草稿：校验剧本后调文本模型出一整套剧情，**不落库**——
    * 返回草稿由运营在编辑弹窗里审核/微调，确认后再走 createStory 入库。
    */
-  async generateStoryDraft(scriptId: number): Promise<StageStoryDraft & { scriptId: number }> {
+  async generateStoryDraft(
+    scriptId: number,
+  ): Promise<StageStoryDraft & { scriptId: number; scriptRounds: StageRound[] }> {
     const script = await this.prisma.stageScript.findUnique({ where: { id: BigInt(scriptId) } });
     if (!script) throw AppException.badRequest(`剧本不存在：${scriptId}`);
     const category = await this.prisma.sentenceCategory.findUnique({
@@ -1087,8 +1142,92 @@ export class StageService {
       category.name,
       existing.map((row) => row.title),
     );
-    this.logger.log(`[Stage] AI 生成关卡草稿「${draft.title}」（剧本 ${scriptId}），待审核`);
-    return { ...draft, scriptId };
+    // 同时生成固定选项剧本（可选）：失败不阻断草稿，运营可在保存后单独补生成
+    let scriptRounds: StageRound[] = [];
+    try {
+      scriptRounds = await this.generateRoundsForStoryInput(draft);
+    } catch (error) {
+      this.logger.warn(`[Stage] 草稿「${draft.title}」固定剧本生成失败：${String(error)}`);
+    }
+    this.logger.log(`[Stage] AI 生成关卡草稿「${draft.title}」（剧本 ${scriptId}，${scriptRounds.length} 轮），待审核`);
+    return { ...draft, scriptId, scriptRounds };
+  }
+
+  /** 按剧情大纲调模型生成固定选项剧本（6~12 轮，5 选 1）。 */
+  private async generateRoundsForStoryInput(input: {
+    title: string;
+    setting: string;
+    userRole: string;
+    goal: string;
+    roles: Array<{ nameEn: string; name: string; persona: string }>;
+    minTurns: number;
+    maxTurns: number;
+  }): Promise<StageRound[]> {
+    const minRounds = Math.max(STAGE_MIN_ROUNDS, Math.min(input.minTurns || STAGE_MIN_ROUNDS, STAGE_MAX_ROUNDS));
+    const maxRounds = Math.max(minRounds, Math.min(input.maxTurns || STAGE_MAX_ROUNDS, STAGE_MAX_ROUNDS));
+    return this.ai.generateStageRounds({
+      title: input.title,
+      setting: input.setting,
+      userRole: input.userRole,
+      goal: input.goal,
+      roles: input.roles.map((role) => ({ nameEn: role.nameEn, name: role.name, persona: role.persona })),
+      minRounds,
+      maxRounds,
+    });
+  }
+
+  /** 后台-为某个已有关卡生成（或重新生成）固定选项剧本并入库。 */
+  async generateStoryRounds(storyId: number): Promise<{ storyId: number; roundCount: number }> {
+    const row = await this.prisma.stageStory.findUnique({ where: { id: BigInt(storyId) } });
+    if (!row) throw AppException.notFound('关卡不存在');
+    const roles = Array.isArray(row.roles) ? (row.roles as unknown as StageRole[]) : [];
+    if (roles.length === 0) throw AppException.badRequest('关卡没有配置出场角色');
+    const rounds = await this.generateRoundsForStoryInput({
+      title: row.title,
+      setting: row.setting,
+      userRole: row.userRole,
+      goal: row.goal,
+      roles,
+      minTurns: row.minTurns,
+      maxTurns: row.maxTurns,
+    });
+    await this.prisma.stageStory.update({
+      where: { id: row.id },
+      data: { scriptRounds: rounds as never },
+    });
+    this.logger.log(`[Stage] 关卡 #${row.id}「${row.title}」固定剧本已生成（${rounds.length} 轮）`);
+    return { storyId, roundCount: rounds.length };
+  }
+
+  /**
+   * 后台-批量补齐缺失的固定剧本（force=false 只补未生成的）。
+   * 逐关串行调用 AI（内部有模型并发闸门），返回成功与失败清单。
+   */
+  async generateMissingStoryRounds(
+    force = false,
+  ): Promise<{ generated: number[]; skipped: number[]; failed: Array<{ storyId: number; error: string }> }> {
+    const rows = await this.prisma.stageStory.findMany({ orderBy: [{ id: 'asc' }] });
+    const generated: number[] = [];
+    const skipped: number[] = [];
+    const failed: Array<{ storyId: number; error: string }> = [];
+    for (const row of rows) {
+      const roles = Array.isArray(row.roles) ? (row.roles as unknown as StageRole[]) : [];
+      const existing = validateStageRounds(row.scriptRounds, new Set(roles.map((role) => role.nameEn)));
+      if (!force && existing.ok) {
+        skipped.push(Number(row.id));
+        continue;
+      }
+      try {
+        const result = await this.generateStoryRounds(Number(row.id));
+        generated.push(result.storyId);
+      } catch (error) {
+        failed.push({ storyId: Number(row.id), error: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    this.logger.log(
+      `[Stage] 批量生成固定剧本：成功 ${generated.length}，跳过 ${skipped.length}，失败 ${failed.length}`,
+    );
+    return { generated, skipped, failed };
   }
 
   /* ------------------------------ 场景长对话 ------------------------------ */
@@ -1103,6 +1242,10 @@ export class StageService {
     if (!found) throw AppException.notFound('关卡不存在');
     const { story, script } = found;
     await this.assertUnlocked(userId, storyId);
+    const rounds = story.rounds ?? [];
+    if (rounds.length === 0) {
+      throw AppException.badRequest('本关剧本尚未生成，暂时无法闯关');
+    }
 
     const uid = BigInt(userId);
     const sid = BigInt(storyId);
@@ -1110,11 +1253,14 @@ export class StageService {
       where: { userId: uid, storyId: sid, status: 'active' },
       orderBy: { id: 'desc' },
     });
+    // 旧自由对话会话的 lastHints 是 starterHints JSON（新会话恒为 null）：
+    // 遇到旧会话不续聊，直接废弃并从第一轮重新开始，避免轮次与固定剧本错位。
+    const legacyActive = Boolean(active && active.lastHints != null);
 
-    if (active && !restart) {
+    if (active && !restart && !legacyActive) {
       return this.dialogueView(active, story);
     }
-    if (active && restart) {
+    if (active && (restart || legacyActive)) {
       await this.prisma.stageDialogueSession.update({
         where: { id: active.id },
         data: { status: 'abandoned', endedAt: new Date() },
@@ -1128,16 +1274,17 @@ export class StageService {
           storyId: sid,
           // categoryId 仅作统计维度（按场景汇总会话数），玩法进度按 storyId 记
           categoryId: script.categoryId,
-          // 默认开启翻译；translationUsed 在用户实际「开着翻译发消息」时才置位，
-          // 这样「进局就关掉翻译」仍可拿到无翻译加成，而「全程开着、最后一句才关」会被粘住。
+          // 默认开启翻译；translationUsed 在用户实际「开着翻译作答」时才置位，
+          // 这样「进局就关掉翻译」仍可拿到无翻译加成，而「全程开着、最后才关」会被粘住。
           showTranslation: true,
           translationUsed: false,
-          lastHints: JSON.stringify(story.starterHints),
+          lastHints: null,
         },
         select: { id: true },
       });
+      // 固定剧本第一轮的 NPC 台词就是开场白
       await tx.stageDialogueMessage.createMany({
-        data: story.opening.map((line) => ({
+        data: rounds[0]!.npc.map((line) => ({
           sessionId: created.id,
           role: 'npc',
           speaker: line.speaker,
@@ -1163,161 +1310,137 @@ export class StageService {
   }
 
   /**
-   * 用户说一句 → 模型以 1~3 个角色回应 → 判定是否结束。
+   * 选择一次回答（服务端权威判题，不调用 AI）。
    *
-   * 顺序很关键：**先拿到模型输出，再一次性落库**（用户消息 + NPC 台词），
-   * AI 挂了就不写任何东西，用户可原样重发，不会留下半截对话。
+   * - 选对：记录玩家的回答，把下一轮的 NPC 台词写进消息流；最后一轮选对即通关；
+   * - 选错：原地重选并累计错误次数，第 `STAGE_MAX_WRONG` 次答错判闯关失败（status=failed），
+   *   必须重新开始（restart=true 开新会话从第一轮重来）。
    */
-  async sendMessage(userId: number, storyId: number, raw: string, showTranslation = true): Promise<StageTurnResult> {
+  async answer(userId: number, storyId: number, optionId: number): Promise<StageAnswerResult> {
     const found = await this.storyOfId(storyId);
     if (!found) throw AppException.notFound('关卡不存在');
     const story = found.story;
-    const content = (raw ?? '').replace(/\s+/g, ' ').trim();
-    if (!content) throw AppException.badRequest('先说点什么吧');
-    if (content.length > 300) throw AppException.badRequest('一句最多 300 个字符');
-    // 这是英语对话练习：纯中文 / 纯符号不算一次发言，也不能占通关轮数。
-    // 数字允许（场景里常要报手机号、房号、时间），只拦截「既无字母也无数字」的输入。
-    // 卡住时给一句可直接照着说的英文，比单纯报错更贴合学习场景。
-    if (!/[A-Za-z0-9]/.test(content)) {
-      throw AppException.badRequest(
-        '这一关请用英语说一句；不知道怎么说可以试试 “I’m not sure” 或 “Could you repeat that?”',
-      );
-    }
+    const rounds = story.rounds ?? [];
+    if (rounds.length === 0) throw AppException.badRequest('本关剧本尚未生成，暂时无法闯关');
 
-    const uid = BigInt(userId);
-    const sid = BigInt(storyId);
-    const storyCategoryId = found.script.categoryId;
     const session = await this.prisma.stageDialogueSession.findFirst({
-      where: { userId: uid, storyId: sid, status: 'active' },
+      where: { userId: BigInt(userId), storyId: BigInt(storyId), status: 'active' },
       orderBy: { id: 'desc' },
     });
-    if (!session) throw AppException.badRequest('对话已结束，请重新进入关卡');
+    if (!session) throw AppException.badRequest('本局已结束，请重新进入关卡');
+    const roundIndex = session.turnCount;
+    const round = rounds[roundIndex];
+    if (!round) throw AppException.badRequest('本关已经完成了');
 
-    const stored = await this.prisma.stageDialogueMessage.findMany({
-      where: { sessionId: session.id },
-      orderBy: { id: 'asc' },
-      select: { role: true, speaker: true, contentEn: true },
-    });
-    const history = stored.map((row) => ({
-      role: row.role,
-      speaker: row.speaker,
-      contentEn: row.contentEn,
-    }));
-    const turnCount = session.turnCount + 1;
-
-    let result;
-    try {
-      result = await this.ai.stageDialogueTurn({
-        scene: {
-          title: story.title,
-          setting: story.setting,
-          userRole: story.userRole,
-          goal: story.goal,
-          roles: story.roles.map((role) => ({ nameEn: role.nameEn, persona: role.persona })),
-          minTurns: story.minTurns,
-          maxTurns: story.maxTurns,
-        },
-        history,
-        userMessage: content,
-        turnCount,
-      });
-    } catch (error) {
-      this.logger.warn(`情景对话 AI 调用失败 user=${userId} session=${session.id}：${String(error)}`);
-      throw AppException.serviceUnavailable('对方暂时没能回应，请再发一次');
+    const option = round.options[optionId];
+    if (!Number.isInteger(optionId) || !option) {
+      throw AppException.badRequest('选项不合法');
     }
+    // 用过翻译的粘性记录：只要作答时开着翻译就算用过
+    const translationUsed = session.translationUsed || session.showTranslation;
 
-    // 模型空输出 / speaker 写错都要兜底，聊天不能因为模型抽风断掉
-    let replies = result.replies;
-    if (replies.length === 0) {
-      replies = [
-        {
-          speaker: story.roles[0]?.nameEn ?? 'NPC',
-          contentEn: 'Sorry, could you say that again?',
-          contentZh: '抱歉，能再说一遍吗？',
-        },
-      ];
-    }
-    replies = replies.map((reply) => ({
-      ...reply,
-      speaker: stageRoleOf(story, reply.speaker) ? reply.speaker : (story.roles[0]?.nameEn ?? 'NPC'),
-    }));
-
-    // 服务端兜底：模型再乐观，也不能在用户只蹦了一个词（或答非所问）时判定目标达成。
-    // 上一轮已经达成的结论保留，避免重复达成又把目标打回未达成。
-    const englishWords = (content.match(/[A-Za-z][A-Za-z'-]*/g) ?? []).length;
-    const goalReached = session.goalReached || (result.goalReached && englishWords >= 2);
-    // 结束只由服务端裁决：轮数够 + 目标达成，或撞到硬上限。模型说 ended 不算数。
-    const ended = (turnCount >= story.minTurns && goalReached) || turnCount >= story.maxTurns;
-    const cleared = ended && goalReached && turnCount >= story.minTurns;
-    const feedback = ended ? await this.summarize(story, history, content, replies, cleared) : null;
-
-    // 候选短句：模型没给（老模型/解析失败）时回落到本关 starterHints
-    const hints = result.hints.length > 0 ? result.hints : story.starterHints;
-    const showTr = showTranslation !== false;
-    // translationUsed 粘性：任一句话发送时翻译处于开启即记 true，之后无法撤销——
-    // 这样「全程开着、最后一句才关」仍会被判定用过翻译，拿不到无翻译加成。
-    const translationUsed = session.translationUsed || showTr;
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.stageDialogueMessage.createMany({
-        data: [
-          { sessionId: session.id, role: 'user', speaker: null, contentEn: content, contentZh: null },
-          ...replies.map((reply) => ({
-            sessionId: session.id,
-            role: 'npc',
-            speaker: reply.speaker,
-            contentEn: reply.contentEn,
-            contentZh: reply.contentZh || null,
-          })),
-        ],
-      });
-      await tx.stageDialogueSession.update({
+    if (optionId !== round.answer) {
+      const wrongCount = (session.wrongCount ?? 0) + 1;
+      const failed = wrongCount >= STAGE_MAX_WRONG;
+      const feedback = failed ? this.buildFeedback(story, false, wrongCount) : null;
+      await this.prisma.stageDialogueSession.update({
         where: { id: session.id },
         data: {
-          turnCount,
-          goalReached,
-          cleared,
-          showTranslation: showTr,
+          wrongCount,
           translationUsed,
-          lastHints: JSON.stringify(hints),
-          ...(ended
+          ...(failed
             ? {
-                status: cleared ? 'completed' : 'ended',
+                status: 'failed',
                 endedAt: new Date(),
-                summary: feedback?.summary ?? null,
-                feedback: feedback ? JSON.stringify(feedback) : null,
+                summary: feedback!.summary,
+                feedback: JSON.stringify(feedback),
               }
             : {}),
         },
       });
-      if (cleared) {
-        await tx.studyStageProgress.upsert({
-          where: { userId_storyId: { userId: uid, storyId: sid } },
-          create: {
-            userId: uid,
-            storyId: sid,
-            categoryId: storyCategoryId,
-            dialogueClearedAt: new Date(),
-            dialogueTurns: turnCount,
-          },
-          update: { dialogueClearedAt: new Date(), dialogueTurns: turnCount },
+      return { correct: false, failed, view: await this.dialogueView({ id: session.id }, story) };
+    }
+
+    // 选对：写玩家回答 + 下一轮 NPC 台词（若还有下一轮）
+    const next = roundIndex + 1;
+    const completed = next >= rounds.length;
+    const newMessages: Array<{
+      sessionId: bigint;
+      role: string;
+      speaker: string | null;
+      contentEn: string;
+      contentZh: string | null;
+    }> = [
+      {
+        sessionId: session.id,
+        role: 'user',
+        speaker: null,
+        contentEn: option.en,
+        contentZh: option.zh,
+      },
+    ];
+    if (!completed) {
+      for (const line of rounds[next]!.npc) {
+        newMessages.push({
+          sessionId: session.id,
+          role: 'npc',
+          speaker: line.speaker,
+          contentEn: line.contentEn,
+          contentZh: line.contentZh,
         });
       }
+    }
+    const feedback = completed ? this.buildFeedback(story, true, session.wrongCount ?? 0) : null;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.stageDialogueMessage.createMany({ data: newMessages });
+      await tx.stageDialogueSession.update({
+        where: { id: session.id },
+        data: {
+          turnCount: next,
+          translationUsed,
+          goalReached: completed || session.goalReached,
+          cleared: completed,
+          ...(completed
+            ? {
+                status: 'completed',
+                endedAt: new Date(),
+                summary: feedback!.summary,
+                feedback: JSON.stringify(feedback),
+              }
+            : {}),
+        },
+      });
     });
-
-    return {
-      replies,
-      turnCount,
-      goalReached,
-      ended,
-      cleared,
-      hints,
-      summary: feedback?.summary ?? null,
-      feedback,
-    };
+    if (completed) {
+      await this.prisma.studyStageProgress.upsert({
+        where: { userId_storyId: { userId: BigInt(userId), storyId: BigInt(storyId) } },
+        create: {
+          userId: BigInt(userId),
+          storyId: BigInt(storyId),
+          categoryId: found.script.categoryId,
+          dialogueClearedAt: new Date(),
+          dialogueTurns: next,
+        },
+        update: { dialogueClearedAt: new Date(), dialogueTurns: next },
+      });
+    }
+    return { correct: true, failed: false, view: await this.dialogueView({ id: session.id }, story) };
   }
 
-  /** 主动结束（没聊满也能结束，但只有达成目标且轮数够才算通关）。 */
+  /**
+   * @deprecated 旧的自由输入对话已停用（改为固定 5 选 1 作答）。
+   * 保留方法签名仅为兼容旧客户端的调用：直接返回 400，引导升级后改用 `/dialogue/answer`。
+   */
+  async sendMessage(
+    _userId: number,
+    _storyId: number,
+    _raw: string,
+    _showTranslation = true,
+  ): Promise<StageTurnResult> {
+    throw AppException.badRequest('本关已改为选择回答的玩法，请选择正确的回答');
+  }
+
+  /** 主动放弃本关（未通关结束；失败/通关由 answer 决定）。 */
   async endDialogue(userId: number, storyId: number): Promise<StageDialogueView> {
     const found = await this.storyOfId(storyId);
     if (!found) throw AppException.notFound('关卡不存在');
@@ -1327,75 +1450,69 @@ export class StageService {
       orderBy: { id: 'desc' },
     });
     if (!session) throw AppException.badRequest('对话已经结束了');
-
-    const stored = await this.prisma.stageDialogueMessage.findMany({
-      where: { sessionId: session.id },
-      orderBy: { id: 'asc' },
-      select: { role: true, speaker: true, contentEn: true },
-    });
-    const cleared = session.goalReached && session.turnCount >= story.minTurns;
-    const feedback = await this.summarize(
-      story,
-      stored.map((row) => ({ role: row.role, speaker: row.speaker, contentEn: row.contentEn })),
-      '',
-      [],
-      cleared,
-    );
+    const feedback = this.buildFeedback(story, false, session.wrongCount ?? 0);
     await this.prisma.stageDialogueSession.update({
       where: { id: session.id },
       data: {
-        status: cleared ? 'completed' : 'ended',
-        cleared,
+        status: 'ended',
+        cleared: false,
         endedAt: new Date(),
         summary: feedback.summary,
         feedback: JSON.stringify(feedback),
       },
     });
-    if (cleared) {
-      await this.prisma.studyStageProgress.upsert({
-        where: { userId_storyId: { userId: BigInt(userId), storyId: BigInt(storyId) } },
-        create: {
-          userId: BigInt(userId),
-          storyId: BigInt(storyId),
-          categoryId: found.script.categoryId,
-          dialogueClearedAt: new Date(),
-          dialogueTurns: session.turnCount,
-        },
-        update: { dialogueClearedAt: new Date(), dialogueTurns: session.turnCount },
-      });
-    }
     return this.dialogueView({ id: session.id }, story);
   }
 
-  /** 生成中文复盘；AI 不可用时用通用文案，绝不阻塞通关。 */
-  private async summarize(
-    story: StageStory,
-    history: Array<{ role: string; speaker: string | null; contentEn: string }>,
-    lastUser: string,
-    lastReplies: StageDialogueReply[],
-    cleared: boolean,
-  ): Promise<StageDialogueSummary> {
-    const tail = [
-      ...(lastUser ? [{ role: 'user', speaker: null, contentEn: lastUser }] : []),
-      ...lastReplies.map((reply) => ({ role: 'npc', speaker: reply.speaker, contentEn: reply.contentEn })),
-    ];
-    try {
-      return await this.ai.stageDialogueSummary({
-        scene: { title: story.title, goal: story.goal },
-        history: [...history, ...tail].slice(-30),
-        cleared,
-      });
-    } catch (error) {
-      this.logger.warn(`情景对话复盘生成失败：${String(error)}`);
+  /** 规则化复盘文案（不调用 AI；按是否通关、答错次数生成固定反馈）。 */
+  private buildFeedback(story: StageStory, cleared: boolean, wrongCount: number): StageDialogueSummary {
+    if (cleared) {
       return {
-        summary: cleared ? '这一关的目标你达成了，故事往前走了一段。' : '这段对话先到这里，换个说法再来一次。',
-        highlights: ['你坚持把这个场景聊完了'],
-        improvements: ['试着把回答再展开一两句'],
+        summary:
+          wrongCount === 0
+            ? `一次就选对了全部回答，你把「${story.goal}」这件事顺利办成了。`
+            : `完成了「${story.goal}」，全程答错 ${wrongCount} 次后都改对了。`,
+        highlights:
+          wrongCount === 0
+            ? ['全部回答一次选对', '表达贴合场景']
+            : ['坚持到最后完成了目标', `答错 ${wrongCount} 次后都改对了`],
+        improvements: wrongCount === 0 ? ['可以试着关掉翻译再挑战一次'] : ['留意答错那几轮的场景语气和关键信息'],
       };
     }
+    if (wrongCount >= STAGE_MAX_WRONG) {
+      return {
+        summary: `累计答错 ${STAGE_MAX_WRONG} 次，本关闯关失败。重新开始再来一次吧。`,
+        highlights: ['已经在尝试用英语回应了'],
+        improvements: ['先看清 NPC 刚说了什么，再挑最贴合的回答'],
+      };
+    }
+    return {
+      summary: '这一段先到这里，下次再来挑战吧。',
+      highlights: ['愿意开口就是进步'],
+      improvements: ['试着走到最后，把目标完成'],
+    };
   }
 
-  /** 装配会话视图（开场白/历史/复盘一次性给前端）。 */
+  /** 组装一轮的展示视图（选项按会话 id + 轮次确定性打乱，刷新不乱跳）。 */
+  private roundView(rounds: StageRound[], sessionId: bigint, index: number): StageRoundView | null {
+    const round = rounds[index];
+    if (!round) return null;
+    const order = shuffledOptionOrder(Number(sessionId), index, round.options.length);
+    return {
+      index,
+      total: rounds.length,
+      npc: round.npc.map((line) => ({
+        speaker: line.speaker,
+        contentEn: line.contentEn,
+        contentZh: line.contentZh,
+      })),
+      options: order
+        .map((id) => round.options[id] && { id, en: round.options[id]!.en, zh: round.options[id]!.zh })
+        .filter((item): item is StageRoundOptionView => Boolean(item)),
+    };
+  }
+
+  /** 装配会话视图（开场白/历史/当前轮/复盘一次性给前端）。 */
   private async dialogueView(session: { id: bigint }, story: StageStory): Promise<StageDialogueView> {
     const row = await this.prisma.stageDialogueSession.findUnique({
       where: { id: session.id },
@@ -1403,6 +1520,7 @@ export class StageService {
         id: true,
         status: true,
         turnCount: true,
+        wrongCount: true,
         goalReached: true,
         cleared: true,
         showTranslation: true,
@@ -1417,14 +1535,22 @@ export class StageService {
       orderBy: { id: 'asc' },
       select: { id: true, role: true, speaker: true, contentEn: true, contentZh: true, createdAt: true },
     });
+    const rounds = story.rounds ?? [];
+    const currentRound =
+      row.status === 'active' && row.turnCount < rounds.length ? this.roundView(rounds, row.id, row.turnCount) : null;
     return {
       sessionId: Number(row.id),
       status: row.status,
+      mode: 'choice',
       turnCount: row.turnCount,
       goalReached: row.goalReached,
       cleared: row.cleared,
+      totalRounds: rounds.length,
+      wrongCount: row.wrongCount ?? 0,
+      maxWrong: STAGE_MAX_WRONG,
+      currentRound,
       showTranslation: row.showTranslation,
-      hints: parseHints(row.lastHints, story.starterHints),
+      hints: [],
       title: story.title,
       intro: story.intro,
       goal: story.goal,
@@ -1962,6 +2088,8 @@ export interface CreateStageStoryInput {
   roles: StageRole[];
   opening: StageLine[];
   starterHints: Array<{ en: string; zh: string }>;
+  /** 固定选项剧本（AI 预生成；编辑时传新值即整体覆盖，不传保持不变） */
+  scriptRounds?: unknown;
 }
 
 /** 编辑关卡：全字段可选（允许换剧本）。 */
@@ -1988,6 +2116,10 @@ export interface StageStoryAdminItem {
   roles: StageRole[];
   opening: StageLine[];
   starterHints: Array<{ en: string; zh: string }>;
+  /** 固定选项剧本（后台审核用；含正确答案） */
+  scriptRounds: StageRound[];
+  /** 固定剧本轮数（0 = 未生成，客户端不可闯关） */
+  roundCount: number;
   sort: number;
   /** 1 启用 / 0 停用 */
   status: number;
@@ -2027,6 +2159,8 @@ interface StageStoryRow {
   roles: unknown;
   opening: unknown;
   starterHints: unknown;
+  /** 固定选项剧本 JSON（null = 未生成） */
+  scriptRounds: unknown;
   sort: number;
   status: number;
   createdAt: Date;

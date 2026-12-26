@@ -1,30 +1,23 @@
 <script setup lang="ts">
 /**
- * 场景长对话页（路由 /stages/:id）。
+ * 情景闯关 · 固定选项对话页（路由 /stages/:id）。
  *
- * 用户扮演场景里的自己，和 1~3 个 AI 角色围绕目标对话。
- * 会话由后端持久化：刷新页面续聊，聊够轮数且目标达成才通关，结束时给中文复盘。
- *
- * 为什么不用 SSE 流式：模型输出是结构化 JSON（多角色台词 + 目标判定），
- * 必须整段解析完才能落库与展示，逐字流反而会把 JSON 拆碎。
+ * 玩法：每关 6~12 轮，每轮 NPC 说 1~2 句，玩家从 5 个预设回答里选 1 个正确回答
+ * （全部由 AI 预先批量生成入库，游玩时不调用 AI）。
+ * - 选对：推进到下一轮；最后一轮选对即通关；
+ * - 选错：原地重选并累计错误，累计错满 3 次判闯关失败，需重新开始。
+ * 翻译开关关掉后隐藏中文，通关经验 +50%（服务端按是否开着翻译作答判定）。
  */
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { apiFetch } from '~/composables/useApi';
 import AppScrollbar from '~/components/AppScrollbar.vue';
-import type {
-  StageDialogue,
-  StageDialogueHint,
-  StageDialogueMessage,
-  StageFeedback,
-  StageRole,
-  StageTurnResult,
-} from '~/types';
+import type { StageAnswerResult, StageDialogue, StageDialogueMessage, StageRole } from '~/types';
 
 definePageMeta({ middleware: ['auth'] });
 
 usePageSeo({
   title: '场景对话',
-  description: '进入一个真实场景，和里面的人用英语把一件事聊成。',
+  description: '进入一个真实场景，选出最合适的英文回答，用英语把一件事聊成。',
 });
 
 const route = useRoute();
@@ -32,47 +25,32 @@ const stageId = computed(() => Number(route.params.id));
 
 const dialogue = ref<StageDialogue | null>(null);
 const messages = ref<StageDialogueMessage[]>([]);
-const feedback = ref<StageFeedback | null>(null);
-const summary = ref<string | null>(null);
-const ended = ref(false);
-const cleared = ref(false);
-const turnCount = ref(0);
-const goalReached = ref(false);
 const loading = ref(true);
-const sending = ref(false);
-const draft = ref('');
+const submitting = ref(false);
 const error = ref('');
+/** 刚点错的选项 id（标红）与提示文案 */
+const wrongOptionId = ref<number | null>(null);
+const wrongTip = ref('');
 const scroller = ref<InstanceType<typeof AppScrollbar> | null>(null);
 
-/** 候选英文短句兜底（进入场景前 / 服务端没给时用；进入后会被服务端返回的替换）。 */
-const FALLBACK_HINTS: StageDialogueHint[] = [
-  { en: "I'm not sure. Could you help me?", zh: '我不确定，你能帮我吗？' },
-  { en: 'Could you say that again, please?', zh: '能再说一遍吗？' },
-  { en: 'What do you recommend?', zh: '你有什么推荐？' },
-];
-/** 当前候选短句（动态，来自服务端 hints；空时用兜底）。 */
-const hints = ref<StageDialogueHint[]>(FALLBACK_HINTS);
-/** 是否显示中文翻译（关掉后不显示 NPC 台词翻译，且通关经验 +50%）。 */
+/** 是否显示中文翻译（关掉后隐藏 NPC 台词与选项中文，通关经验 +50%）。 */
 const showTranslation = ref(true);
 
-function usePhrase(text: string): void {
-  if (ended.value || sending.value) return;
-  draft.value = text;
-  error.value = '';
-}
+const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E'];
 
-/** 切换翻译后持久化到会话（防作弊由服务端按「是否曾开启过」判定，本地状态先乐观更新）。 */
-async function persistTranslation(): Promise<void> {
-  error.value = '';
-  try {
-    await apiFetch<{ showTranslation: boolean }>(`/client/stages/${stageId.value}/dialogue/translation`, {
-      method: 'PATCH',
-      body: { show: showTranslation.value },
-    });
-  } catch {
-    // 持久化失败不阻断体验：下次发消息也会带上最新开关
-  }
-}
+const ended = computed(() => (dialogue.value?.status ?? 'active') !== 'active');
+const cleared = computed(() => dialogue.value?.cleared === true);
+const failed = computed(() => dialogue.value?.status === 'failed');
+const currentRound = computed(() => (ended.value ? null : (dialogue.value?.currentRound ?? null)));
+const totalRounds = computed(() => dialogue.value?.totalRounds ?? 0);
+const wrongCount = computed(() => dialogue.value?.wrongCount ?? 0);
+const maxWrong = computed(() => dialogue.value?.maxWrong ?? 3);
+const progressLabel = computed(() => {
+  const total = totalRounds.value;
+  const done = dialogue.value?.turnCount ?? 0;
+  if (ended.value) return `共 ${total} 轮 · 完成 ${done} 轮`;
+  return `第 ${Math.min(done + 1, total)} / ${total} 轮`;
+});
 
 /** 角色英文名 → 展示信息（模型偶尔写错 speaker 时回落到第一位角色）。 */
 function roleOf(speaker: string | null): StageRole {
@@ -85,29 +63,36 @@ async function scrollToBottom(): Promise<void> {
   scroller.value?.scrollToEnd();
 }
 
+/** 切换翻译后持久化到会话（防作弊由服务端按「作答时是否开着翻译」判定，本地先乐观更新）。 */
+async function persistTranslation(): Promise<void> {
+  try {
+    await apiFetch<{ showTranslation: boolean }>(`/client/stages/${stageId.value}/dialogue/translation`, {
+      method: 'PATCH',
+      body: { show: showTranslation.value },
+    });
+  } catch {
+    // 持久化失败不阻断体验：下次切换会再同步
+  }
+}
+
 /** 应用一份会话数据到页面状态。 */
 function apply(view: StageDialogue): void {
   dialogue.value = view;
   messages.value = view.messages;
-  turnCount.value = view.turnCount;
-  goalReached.value = view.goalReached;
-  cleared.value = view.cleared;
-  summary.value = view.summary;
-  feedback.value = view.feedback;
-  ended.value = view.status !== 'active';
   showTranslation.value = view.showTranslation !== false;
-  hints.value = view.hints.length > 0 ? view.hints : FALLBACK_HINTS;
+  if (view.status !== 'active') {
+    wrongOptionId.value = null;
+    wrongTip.value = '';
+  }
   void scrollToBottom();
 }
 
-/** 进入 / 续聊 / 重开一局。 */
+/** 进入 / 重新开始一局。 */
 async function start(restart = false): Promise<void> {
   loading.value = true;
   error.value = '';
-  ended.value = false;
-  feedback.value = null;
-  summary.value = null;
-  draft.value = '';
+  wrongOptionId.value = null;
+  wrongTip.value = '';
   try {
     const view = await apiFetch<StageDialogue>(`/client/stages/${stageId.value}/dialogue`, {
       method: 'POST',
@@ -121,74 +106,44 @@ async function start(restart = false): Promise<void> {
   }
 }
 
-/** 发一句：成功后一次性追加「我 + 1~3 位角色」的消息。 */
-async function send(): Promise<void> {
-  const content = draft.value.trim();
-  if (!content || sending.value || ended.value || loading.value) return;
-  sending.value = true;
+/** 选择一个回答提交判题。 */
+async function choose(optionId: number): Promise<void> {
+  if (submitting.value || loading.value || ended.value || !currentRound.value) return;
+  submitting.value = true;
   error.value = '';
   try {
-    const result = await apiFetch<StageTurnResult>(`/client/stages/${stageId.value}/dialogue/messages`, {
+    const result = await apiFetch<StageAnswerResult>(`/client/stages/${stageId.value}/dialogue/answer`, {
       method: 'POST',
-      body: { content, showTranslation: showTranslation.value },
+      body: { optionId },
     });
-    const now = new Date().toISOString();
-    const base = messages.value.length + 1;
-    messages.value.push({
-      id: base,
-      role: 'user',
-      speaker: null,
-      contentEn: content,
-      contentZh: null,
-      createdAt: now,
-    });
-    result.replies.forEach((reply, index) => {
-      messages.value.push({
-        id: base + index + 1,
-        role: 'npc',
-        speaker: reply.speaker,
-        contentEn: reply.contentEn,
-        contentZh: reply.contentZh || null,
-        createdAt: now,
-      });
-    });
-    draft.value = '';
-    turnCount.value = result.turnCount;
-    goalReached.value = result.goalReached;
-    hints.value = result.hints.length > 0 ? result.hints : FALLBACK_HINTS;
-    if (result.ended) {
-      ended.value = true;
-      cleared.value = result.cleared;
-      summary.value = result.summary;
-      feedback.value = result.feedback;
+    if (!result.correct && !result.failed) {
+      wrongOptionId.value = optionId;
+      wrongTip.value = `这个回答在这里不太合适，再想想（已错 ${result.view.wrongCount ?? 0}/${result.view.maxWrong ?? 3}）`;
+    } else {
+      wrongOptionId.value = null;
+      wrongTip.value = '';
     }
-    void scrollToBottom();
+    apply(result.view);
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '发送失败，请重试';
+    error.value = e instanceof Error ? e.message : '提交失败，请重试';
   } finally {
-    sending.value = false;
+    submitting.value = false;
   }
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter' && !event.shiftKey) {
-    event.preventDefault();
-    void send();
-  }
-}
-
-/** 主动结束（没聊满也能结束，但不一定通关）。 */
-async function finish(): Promise<void> {
-  if (sending.value || ended.value) return;
-  sending.value = true;
+/** 主动放弃本关。 */
+async function resign(): Promise<void> {
+  if (submitting.value || ended.value) return;
+  if (!window.confirm('确定放弃本关吗？本局进度不会保留。')) return;
+  submitting.value = true;
   error.value = '';
   try {
     const view = await apiFetch<StageDialogue>(`/client/stages/${stageId.value}/dialogue/end`, { method: 'POST' });
     apply(view);
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '结束失败，请重试';
+    error.value = e instanceof Error ? e.message : '操作失败，请重试';
   } finally {
-    sending.value = false;
+    submitting.value = false;
   }
 }
 
@@ -215,10 +170,18 @@ onMounted(async () => {
           关卡地图
         </NuxtLink>
         <div class="ml-auto flex items-center gap-2.5">
-          <span class="text-[11px] text-slate-400 dark:text-slate-500">
-            第 {{ turnCount }} 轮 · 至少 {{ dialogue?.minTurns ?? 0 }} 轮
+          <span class="text-[11px] text-slate-400 dark:text-slate-500">{{ progressLabel }}</span>
+          <span
+            class="rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
+            :class="
+              wrongCount >= maxWrong
+                ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-300'
+                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300'
+            "
+          >
+            容错 {{ wrongCount }}/{{ maxWrong }}
           </span>
-          <!-- 翻译开关：关掉后隐藏中文翻译，通关经验 +50%（服务端防作弊：全程未开启才给加成） -->
+          <!-- 翻译开关：关掉后隐藏中文，通关经验 +50%（服务端按作答时是否开着翻译判定） -->
           <label
             class="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400"
             :title="showTranslation ? '关闭后隐藏翻译，通关经验 +50%' : '开启后显示中文翻译'"
@@ -244,10 +207,10 @@ onMounted(async () => {
           >{{ role.name }}
         </span>
         <span
-          v-if="goalReached"
+          v-if="cleared"
           class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
         >
-          <UIcon name="i-lucide-check" class="h-3 w-3" />目标已达成
+          <UIcon name="i-lucide-check" class="h-3 w-3" />已通关
         </span>
       </div>
     </header>
@@ -262,12 +225,15 @@ onMounted(async () => {
       <p v-else-if="error && !messages.length" class="py-12 text-center text-sm text-rose-500">{{ error }}</p>
 
       <template v-for="item in messages" :key="item.id">
-        <!-- 用户 -->
+        <!-- 玩家选中的回答 -->
         <div v-if="item.role === 'user'" class="flex justify-end">
           <div
             class="max-w-[85%] rounded-2xl rounded-br-md bg-sky-600 px-3.5 py-2.5 text-sm leading-relaxed text-white shadow-sm"
           >
-            {{ item.contentEn }}
+            <p>{{ item.contentEn }}</p>
+            <p v-if="showTranslation && item.contentZh" class="mt-0.5 text-[11px] leading-relaxed text-white/75">
+              {{ item.contentZh }}
+            </p>
           </div>
         </div>
         <!-- NPC（多人场景按角色区分头像） -->
@@ -297,34 +263,36 @@ onMounted(async () => {
         </div>
       </template>
 
-      <div v-if="sending && !ended" class="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500">
-        <UIcon name="i-lucide-loader-circle" class="h-3.5 w-3.5 animate-spin" />
-        对方正在回应…
-      </div>
-
       <!-- 结束复盘 -->
       <div
-        v-if="ended"
+        v-if="!loading && ended"
         class="mt-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-slate-800"
       >
         <div class="mb-2 flex items-center gap-2">
           <UIcon
-            :name="cleared ? 'i-lucide-party-popper' : 'i-lucide-message-square'"
+            :name="cleared ? 'i-lucide-party-popper' : failed ? 'i-lucide-shield-alert' : 'i-lucide-message-square'"
             class="h-4 w-4"
-            :class="cleared ? 'text-emerald-500' : 'text-sky-500'"
+            :class="cleared ? 'text-emerald-500' : failed ? 'text-rose-500' : 'text-sky-500'"
           />
           <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">
-            {{ cleared ? '这一关，通关了' : '这段对话先到这里' }}
+            {{ cleared ? '这一关，通关了' : failed ? '闯关失败' : '这一局先到这' }}
           </h2>
         </div>
         <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-          {{ summary || (cleared ? '目标达成，故事往前走了一段。' : '换个说法，再来一次试试。') }}
+          {{
+            dialogue?.summary ||
+            (cleared
+              ? '全部回答都选对了，目标达成。'
+              : failed
+                ? `累计答错 ${maxWrong} 次，需要重新开始这一关。`
+                : '本局已结束，下次再来挑战。')
+          }}
         </p>
-        <div v-if="feedback" class="mt-3 grid gap-2 sm:grid-cols-2">
+        <div v-if="dialogue?.feedback" class="mt-3 grid gap-2 sm:grid-cols-2">
           <div class="rounded-xl bg-emerald-50/70 p-2.5 dark:bg-emerald-950/30">
             <p class="mb-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">做得好</p>
             <p
-              v-for="(line, i) in feedback.highlights"
+              v-for="(line, i) in dialogue.feedback.highlights"
               :key="`h${i}`"
               class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300"
             >
@@ -334,7 +302,7 @@ onMounted(async () => {
           <div class="rounded-xl bg-amber-50/70 p-2.5 dark:bg-amber-950/30">
             <p class="mb-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">可以更好</p>
             <p
-              v-for="(line, i) in feedback.improvements"
+              v-for="(line, i) in dialogue.feedback.improvements"
               :key="`i${i}`"
               class="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300"
             >
@@ -343,53 +311,71 @@ onMounted(async () => {
           </div>
         </div>
         <div class="mt-3 flex gap-2">
-          <UButton size="xs" @click="start(true)">再聊一次</UButton>
+          <UButton size="xs" @click="start(true)">{{ cleared ? '再挑战一次' : '重新开始' }}</UButton>
           <UButton size="xs" color="neutral" variant="soft" @click="back">返回地图</UButton>
         </div>
       </div>
     </AppScrollbar>
 
-    <!-- 输入区 -->
-    <div class="mt-3 shrink-0">
-      <p v-if="error && messages.length" class="mb-1.5 text-xs text-rose-500">{{ error }}</p>
-      <!-- 卡壳时的英文台阶（随对话动态更新，避免用户不知道说什么就退回中文） -->
-      <div v-if="!ended" class="mb-2 flex flex-wrap gap-1.5">
-        <UTooltip
-          v-for="hint in hints"
-          :key="hint.en"
-          :text="hint.zh"
-          :disabled="!showTranslation || !hint.zh"
-          :delay-duration="150"
-          :popper="{ placement: 'top' }"
-        >
-          <button
-            type="button"
-            :disabled="loading || sending"
-            class="rounded-full bg-white px-2.5 py-1 text-[11px] text-slate-500 ring-1 ring-slate-200 transition hover:text-sky-600 hover:ring-sky-300 disabled:opacity-50 dark:bg-slate-900 dark:text-slate-400 dark:ring-slate-800"
-            @click="usePhrase(hint.en)"
-          >
-            {{ hint.en }}
-          </button>
-        </UTooltip>
-      </div>
-      <div v-if="!ended" class="flex items-end gap-2">
-        <textarea
-          v-model="draft"
-          rows="2"
-          maxlength="300"
-          :disabled="loading || sending"
-          placeholder="用英语说一句…（Enter 发送，Shift+Enter 换行）"
-          class="max-h-28 min-h-11 flex-1 resize-none rounded-2xl bg-white px-3 py-2.5 text-sm leading-relaxed text-slate-800 outline-none ring-1 ring-slate-200 transition focus:ring-sky-400 disabled:opacity-60 dark:bg-slate-900 dark:text-slate-100 dark:ring-slate-800"
-          @keydown="onKeydown"
-        />
-        <UButton :loading="sending" :disabled="!draft.trim() || loading" @click="send">发送</UButton>
-        <UButton color="neutral" variant="ghost" size="sm" :disabled="sending" @click="finish">结束</UButton>
-      </div>
-      <p class="mt-1.5 text-center text-[10px] text-slate-400 dark:text-slate-500">
-        <template v-if="showTranslation">关掉右上「翻译」可在通关时经验 +50% · </template>
-        <template v-else>已隐藏翻译，本关通关经验 +50% · </template>
-        这一关请用英语对话，卡住可点上方的短句（悬停看中文）· 聊够轮数并达成目标即可通关
+    <!-- 选项区：固定 5 选 1，选错原地重选 -->
+    <div v-if="!loading && !ended && currentRound" class="mt-3 shrink-0">
+      <p v-if="error" class="mb-1.5 text-xs text-rose-500">{{ error }}</p>
+      <p
+        v-if="wrongTip"
+        class="mb-2 rounded-xl bg-rose-50 px-3 py-1.5 text-xs text-rose-600 dark:bg-rose-950/40 dark:text-rose-300"
+      >
+        {{ wrongTip }}
       </p>
+      <p class="mb-2 text-[11px] font-medium text-slate-400 dark:text-slate-500">选出最合适的回答：</p>
+      <div class="grid gap-2" role="group" aria-label="候选回答">
+        <button
+          v-for="(option, index) in currentRound.options"
+          :key="option.id"
+          type="button"
+          :disabled="submitting"
+          class="flex w-full items-start gap-2.5 rounded-xl bg-white px-3 py-2.5 text-left text-sm leading-relaxed ring-1 transition active:scale-[0.99] disabled:opacity-60 dark:bg-slate-900"
+          :class="
+            wrongOptionId === option.id
+              ? 'bg-rose-50/70 ring-rose-300 dark:bg-rose-950/30 dark:ring-rose-700'
+              : 'ring-slate-200 hover:ring-sky-300 dark:ring-slate-800 dark:hover:ring-sky-700'
+          "
+          @click="choose(option.id)"
+        >
+          <span
+            class="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md text-[11px] font-bold"
+            :class="
+              wrongOptionId === option.id
+                ? 'bg-rose-500 text-white'
+                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300'
+            "
+          >
+            {{ OPTION_LABELS[index] ?? index + 1 }}
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-slate-800 dark:text-slate-100">{{ option.en }}</span>
+            <span
+              v-if="showTranslation && option.zh"
+              class="mt-0.5 block text-[11px] text-slate-400 dark:text-slate-500"
+            >
+              {{ option.zh }}
+            </span>
+          </span>
+        </button>
+      </div>
+      <div class="mt-2 flex items-center justify-between gap-2">
+        <p class="text-[10px] leading-relaxed text-slate-400 dark:text-slate-500">
+          <template v-if="showTranslation">关掉右上「翻译」通关经验 +50% · </template>
+          选错可重选，累计错 {{ maxWrong }} 次本关失败
+        </p>
+        <button
+          type="button"
+          class="shrink-0 rounded-lg px-2 py-1 text-[11px] text-slate-400 transition hover:text-rose-500 disabled:opacity-50"
+          :disabled="submitting"
+          @click="resign"
+        >
+          放弃本关
+        </button>
+      </div>
     </div>
   </div>
 </template>

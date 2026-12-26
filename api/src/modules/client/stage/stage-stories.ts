@@ -14,6 +14,7 @@
  * 2026-11-10 重构：层级改为 场景（分类）→ 剧本（stage_script）→ 关卡（stage_story），本文件只作种子。
  */
 import { IMAGE_2D_HARD_STYLE } from '../../../common/ai/image-style.js';
+import type { StageRound } from '../../../common/stage/stage-rounds.js';
 
 /**
  * 章节封面统一风格后缀：拼在每章 coverPrompt 后面。
@@ -78,6 +79,8 @@ export interface StageStory {
   target: number;
   /** 通关奖励经验 */
   rewardXp: number;
+  /** 固定选项剧本（AI 预生成入库；种子不含，由后台生成补全） */
+  rounds?: StageRound[];
 }
 
 export const STAGE_STORIES: StageStory[] = [

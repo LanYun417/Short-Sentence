@@ -558,6 +558,73 @@ class StageDialogueHint {
   }
 }
 
+/// 某一轮的一个候选回答（id 为原始下标，用于提交判题）。
+class StageRoundOption {
+  const StageRoundOption({required this.id, required this.en, required this.zh});
+
+  final int id;
+  final String en;
+  final String zh;
+
+  factory StageRoundOption.fromJson(Map<String, dynamic> json) {
+    return StageRoundOption(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      en: json['en'] as String? ?? '',
+      zh: json['zh'] as String? ?? '',
+    );
+  }
+}
+
+/// 当前待作答的一轮（固定 5 选 1）。
+class StageRoundView {
+  const StageRoundView({
+    required this.index,
+    required this.total,
+    required this.npc,
+    required this.options,
+  });
+
+  final int index;
+  final int total;
+  final List<StageTurnReply> npc;
+  final List<StageRoundOption> options;
+
+  factory StageRoundView.fromJson(Map<String, dynamic> json) {
+    final npc = json['npc'];
+    final options = json['options'];
+    return StageRoundView(
+      index: (json['index'] as num?)?.toInt() ?? 0,
+      total: (json['total'] as num?)?.toInt() ?? 0,
+      npc: npc is List
+          ? npc.whereType<Map<String, dynamic>>().map(StageTurnReply.fromJson).toList()
+          : const <StageTurnReply>[],
+      options: options is List
+          ? options.whereType<Map<String, dynamic>>().map(StageRoundOption.fromJson).toList()
+          : const <StageRoundOption>[],
+    );
+  }
+}
+
+/// 选择一次回答的结果。
+class StageAnswerResult {
+  const StageAnswerResult({required this.correct, required this.failed, required this.view});
+
+  final bool correct;
+  final bool failed;
+  final StageDialogue view;
+
+  factory StageAnswerResult.fromJson(Map<String, dynamic> json) {
+    final view = json['view'];
+    return StageAnswerResult(
+      correct: json['correct'] as bool? ?? false,
+      failed: json['failed'] as bool? ?? false,
+      view: StageDialogue.fromJson(
+        view is Map<String, dynamic> ? view : const <String, dynamic>{},
+      ),
+    );
+  }
+}
+
 /// 进入关卡时返回的会话（含开场白与历史消息）。
 class StageDialogue {
   const StageDialogue({
@@ -566,6 +633,10 @@ class StageDialogue {
     required this.turnCount,
     required this.goalReached,
     required this.cleared,
+    required this.totalRounds,
+    required this.wrongCount,
+    required this.maxWrong,
+    required this.currentRound,
     required this.showTranslation,
     required this.hints,
     required this.title,
@@ -584,6 +655,18 @@ class StageDialogue {
   final int turnCount;
   final bool goalReached;
   final bool cleared;
+
+  /// 总轮数（固定剧本）
+  final int totalRounds;
+
+  /// 本局累计答错次数
+  final int wrongCount;
+
+  /// 答错次数上限（达到即闯关失败）
+  final int maxWrong;
+
+  /// 当前待作答的一轮（已结束/失败时为 null）
+  final StageRoundView? currentRound;
 
   /// 当前是否显示中文翻译
   final bool showTranslation;
@@ -605,12 +688,19 @@ class StageDialogue {
     final roles = json['roles'];
     final messages = json['messages'];
     final feedback = json['feedback'];
+    final currentRound = json['currentRound'];
     return StageDialogue(
       sessionId: (json['sessionId'] as num?)?.toInt() ?? 0,
       status: json['status'] as String? ?? '',
       turnCount: (json['turnCount'] as num?)?.toInt() ?? 0,
       goalReached: json['goalReached'] as bool? ?? false,
       cleared: json['cleared'] as bool? ?? false,
+      totalRounds: (json['totalRounds'] as num?)?.toInt() ?? 0,
+      wrongCount: (json['wrongCount'] as num?)?.toInt() ?? 0,
+      maxWrong: (json['maxWrong'] as num?)?.toInt() ?? 3,
+      currentRound: currentRound is Map<String, dynamic>
+          ? StageRoundView.fromJson(currentRound)
+          : null,
       showTranslation: json['showTranslation'] as bool? ?? true,
       hints: hints is List
           ? hints.whereType<Map<String, dynamic>>().map(StageDialogueHint.fromJson).toList()
@@ -648,6 +738,10 @@ class StageDialogue {
       turnCount: turnCount ?? this.turnCount,
       goalReached: goalReached,
       cleared: cleared,
+      totalRounds: totalRounds,
+      wrongCount: wrongCount,
+      maxWrong: maxWrong,
+      currentRound: currentRound,
       showTranslation: showTranslation ?? this.showTranslation,
       hints: hints ?? this.hints,
       title: title,

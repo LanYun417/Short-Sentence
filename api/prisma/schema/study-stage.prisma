@@ -62,8 +62,10 @@ model StageDialogueSession {
   cleared      Boolean   @default(false)
   /// 用户当前是否显示中文翻译（默认 true；关闭后不显示 NPC 台词翻译，通关经验更高）
   showTranslation Boolean @default(true) @map("show_translation")
-  /// 本局是否曾借助翻译（任一句话发送时翻译处于开启即记为 true，**不可逆**；反作弊：用于无翻译通关加成）
+  /// 是否曾借助翻译（任一句话发送时翻译处于开启即记为 true，**不可逆**；反作弊：用于无翻译通关加成）
   translationUsed  Boolean @default(false) @map("translation_used")
+  /// 本局累计答错次数（选项作答；达到上限判闯关失败，需重新开始）
+  wrongCount       Int     @default(0) @map("wrong_count") @db.Int
   /// 最近一轮模型给出的候选英文短句（JSON 数组；续聊/刷新时回显，避免丢失；null = 用剧情 starterHints）
   lastHints   String?   @map("last_hints") @db.Text
   /// 中文总结（结束时生成，2~3 句）
@@ -172,6 +174,9 @@ model StageStory {
   roles       Json
   /// 开场白 JSON：[{speaker,contentEn,contentZh}]
   opening     Json
+  /// 固定选项剧本 JSON（AI 预生成）：[{npc:[{speaker,contentEn,contentZh}],options:[{en,zh}]*5,answer:0..4}]
+  /// null/空数组 = 尚未生成，客户端不可开始闯关（后台「生成选项剧本」补齐）
+  scriptRounds Json?   @map("script_rounds")
   /// 候选英文短句 JSON：[{en,zh}]
   starterHints Json     @map("starter_hints")
   /// 剧本内排序（越小越靠前）

@@ -105,6 +105,7 @@ export type StageStoryCountAggregateOutputType = {
   rewardXp: number
   roles: number
   opening: number
+  scriptRounds: number
   starterHints: number
   sort: number
   status: number
@@ -189,6 +190,7 @@ export type StageStoryCountAggregateInputType = {
   rewardXp?: true
   roles?: true
   opening?: true
+  scriptRounds?: true
   starterHints?: true
   sort?: true
   status?: true
@@ -298,6 +300,7 @@ export type StageStoryGroupByOutputType = {
   rewardXp: number
   roles: runtime.JsonValue
   opening: runtime.JsonValue
+  scriptRounds: runtime.JsonValue | null
   starterHints: runtime.JsonValue
   sort: number
   status: number
@@ -343,6 +346,7 @@ export type StageStoryWhereInput = {
   rewardXp?: Prisma.IntFilter<"StageStory"> | number
   roles?: Prisma.JsonFilter<"StageStory">
   opening?: Prisma.JsonFilter<"StageStory">
+  scriptRounds?: Prisma.JsonNullableFilter<"StageStory">
   starterHints?: Prisma.JsonFilter<"StageStory">
   sort?: Prisma.IntFilter<"StageStory"> | number
   status?: Prisma.IntFilter<"StageStory"> | number
@@ -365,6 +369,7 @@ export type StageStoryOrderByWithRelationInput = {
   rewardXp?: Prisma.SortOrder
   roles?: Prisma.SortOrder
   opening?: Prisma.SortOrder
+  scriptRounds?: Prisma.SortOrderInput | Prisma.SortOrder
   starterHints?: Prisma.SortOrder
   sort?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -391,6 +396,7 @@ export type StageStoryWhereUniqueInput = Prisma.AtLeast<{
   rewardXp?: Prisma.IntFilter<"StageStory"> | number
   roles?: Prisma.JsonFilter<"StageStory">
   opening?: Prisma.JsonFilter<"StageStory">
+  scriptRounds?: Prisma.JsonNullableFilter<"StageStory">
   starterHints?: Prisma.JsonFilter<"StageStory">
   sort?: Prisma.IntFilter<"StageStory"> | number
   status?: Prisma.IntFilter<"StageStory"> | number
@@ -413,6 +419,7 @@ export type StageStoryOrderByWithAggregationInput = {
   rewardXp?: Prisma.SortOrder
   roles?: Prisma.SortOrder
   opening?: Prisma.SortOrder
+  scriptRounds?: Prisma.SortOrderInput | Prisma.SortOrder
   starterHints?: Prisma.SortOrder
   sort?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -443,6 +450,7 @@ export type StageStoryScalarWhereWithAggregatesInput = {
   rewardXp?: Prisma.IntWithAggregatesFilter<"StageStory"> | number
   roles?: Prisma.JsonWithAggregatesFilter<"StageStory">
   opening?: Prisma.JsonWithAggregatesFilter<"StageStory">
+  scriptRounds?: Prisma.JsonNullableWithAggregatesFilter<"StageStory">
   starterHints?: Prisma.JsonWithAggregatesFilter<"StageStory">
   sort?: Prisma.IntWithAggregatesFilter<"StageStory"> | number
   status?: Prisma.IntWithAggregatesFilter<"StageStory"> | number
@@ -465,6 +473,7 @@ export type StageStoryCreateInput = {
   rewardXp: number
   roles: Prisma.JsonNullValueInput | runtime.InputJsonValue
   opening: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  scriptRounds?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   starterHints: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sort?: number
   status?: number
@@ -487,6 +496,7 @@ export type StageStoryUncheckedCreateInput = {
   rewardXp: number
   roles: Prisma.JsonNullValueInput | runtime.InputJsonValue
   opening: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  scriptRounds?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   starterHints: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sort?: number
   status?: number
@@ -509,6 +519,7 @@ export type StageStoryUpdateInput = {
   rewardXp?: Prisma.IntFieldUpdateOperationsInput | number
   roles?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   opening?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  scriptRounds?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   starterHints?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sort?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.IntFieldUpdateOperationsInput | number
@@ -531,6 +542,7 @@ export type StageStoryUncheckedUpdateInput = {
   rewardXp?: Prisma.IntFieldUpdateOperationsInput | number
   roles?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   opening?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  scriptRounds?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   starterHints?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sort?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.IntFieldUpdateOperationsInput | number
@@ -553,6 +565,7 @@ export type StageStoryCreateManyInput = {
   rewardXp: number
   roles: Prisma.JsonNullValueInput | runtime.InputJsonValue
   opening: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  scriptRounds?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   starterHints: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sort?: number
   status?: number
@@ -575,6 +588,7 @@ export type StageStoryUpdateManyMutationInput = {
   rewardXp?: Prisma.IntFieldUpdateOperationsInput | number
   roles?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   opening?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  scriptRounds?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   starterHints?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sort?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.IntFieldUpdateOperationsInput | number
@@ -597,6 +611,7 @@ export type StageStoryUncheckedUpdateManyInput = {
   rewardXp?: Prisma.IntFieldUpdateOperationsInput | number
   roles?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   opening?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  scriptRounds?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   starterHints?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sort?: Prisma.IntFieldUpdateOperationsInput | number
   status?: Prisma.IntFieldUpdateOperationsInput | number
@@ -625,6 +640,7 @@ export type StageStoryCountOrderByAggregateInput = {
   rewardXp?: Prisma.SortOrder
   roles?: Prisma.SortOrder
   opening?: Prisma.SortOrder
+  scriptRounds?: Prisma.SortOrder
   starterHints?: Prisma.SortOrder
   sort?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -709,6 +725,7 @@ export type StageStorySelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   rewardXp?: boolean
   roles?: boolean
   opening?: boolean
+  scriptRounds?: boolean
   starterHints?: boolean
   sort?: boolean
   status?: boolean
@@ -733,6 +750,7 @@ export type StageStorySelectScalar = {
   rewardXp?: boolean
   roles?: boolean
   opening?: boolean
+  scriptRounds?: boolean
   starterHints?: boolean
   sort?: boolean
   status?: boolean
@@ -740,7 +758,7 @@ export type StageStorySelectScalar = {
   updatedAt?: boolean
 }
 
-export type StageStoryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "scriptId" | "title" | "intro" | "outro" | "userRole" | "setting" | "goal" | "minTurns" | "maxTurns" | "target" | "rewardXp" | "roles" | "opening" | "starterHints" | "sort" | "status" | "createdAt" | "updatedAt", ExtArgs["result"]["stageStory"]>
+export type StageStoryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "scriptId" | "title" | "intro" | "outro" | "userRole" | "setting" | "goal" | "minTurns" | "maxTurns" | "target" | "rewardXp" | "roles" | "opening" | "scriptRounds" | "starterHints" | "sort" | "status" | "createdAt" | "updatedAt", ExtArgs["result"]["stageStory"]>
 
 export type $StageStoryPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "StageStory"
@@ -802,6 +820,11 @@ export type $StageStoryPayload<ExtArgs extends runtime.Types.Extensions.Internal
      * 开场白 JSON：[{speaker,contentEn,contentZh}]
      */
     opening: runtime.JsonValue
+    /**
+     * 固定选项剧本 JSON（AI 预生成）：[{npc:[{speaker,contentEn,contentZh}],options:[{en,zh}]*5,answer:0..4}]
+     * null/空数组 = 尚未生成，客户端不可开始闯关（后台「生成选项剧本」补齐）
+     */
+    scriptRounds: runtime.JsonValue | null
     /**
      * 候选英文短句 JSON：[{en,zh}]
      */
@@ -1205,6 +1228,7 @@ export interface StageStoryFieldRefs {
   readonly rewardXp: Prisma.FieldRef<"StageStory", 'Int'>
   readonly roles: Prisma.FieldRef<"StageStory", 'Json'>
   readonly opening: Prisma.FieldRef<"StageStory", 'Json'>
+  readonly scriptRounds: Prisma.FieldRef<"StageStory", 'Json'>
   readonly starterHints: Prisma.FieldRef<"StageStory", 'Json'>
   readonly sort: Prisma.FieldRef<"StageStory", 'Int'>
   readonly status: Prisma.FieldRef<"StageStory", 'Int'>

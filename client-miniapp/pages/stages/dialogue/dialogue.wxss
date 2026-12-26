@@ -375,3 +375,127 @@
   padding: 140rpx 40rpx;
   text-align: center;
 }
+
+/* ---------------- 固定选项作答（5 选 1） ---------------- */
+
+.wrong-chip {
+  padding: 4rpx 12rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1f5f9;
+  border-radius: 999rpx;
+}
+
+.wrong-chip-danger {
+  color: #e11d48;
+  background: #ffe4e6;
+}
+
+.options-panel {
+  flex-shrink: 0;
+  padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 2rpx solid var(--line);
+}
+
+.wrong-tip {
+  padding: 12rpx 16rpx;
+  margin-bottom: 12rpx;
+  font-size: 22rpx;
+  color: #be123c;
+  background: #fff1f2;
+  border-radius: 14rpx;
+}
+
+.options-title {
+  display: block;
+  margin-bottom: 10rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.options-scroll {
+  max-height: 52vh;
+}
+
+.option {
+  display: flex;
+  gap: 14rpx;
+  align-items: flex-start;
+  padding: 16rpx 18rpx;
+  margin-bottom: 12rpx;
+  background: #ffffff;
+  border: 2rpx solid var(--line);
+  border-radius: 18rpx;
+}
+
+.option-hover {
+  border-color: #7dd3fc;
+}
+
+.option-wrong {
+  background: #fff1f2;
+  border-color: #fda4af;
+}
+
+.option-label {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40rpx;
+  height: 40rpx;
+  margin-top: 2rpx;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #64748b;
+  background: #f1f5f9;
+  border-radius: 10rpx;
+}
+
+.option-label-wrong {
+  color: #ffffff;
+  background: #f43f5e;
+}
+
+.option-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.option-en {
+  font-size: 27rpx;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.option-zh {
+  margin-top: 4rpx;
+  font-size: 21rpx;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+.options-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 4rpx;
+}
+
+.options-hint {
+  font-size: 20rpx;
+  color: var(--ink-3);
+}
+
+.options-giveup {
+  flex-shrink: 0;
+  padding: 6rpx 10rpx;
+  font-size: 21rpx;
+  color: var(--ink-3);
+}

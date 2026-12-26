@@ -566,15 +566,40 @@ export interface StageDialogueHint {
 }
 
 /** 进入关卡时返回的会话（含开场白与历史消息）。 */
+/** 某一轮的候选回答（id 为原始下标，用于提交判题；正确项不提前下发）。 */
+export interface StageRoundOption {
+  id: number;
+  en: string;
+  zh: string;
+}
+
+/** 当前待作答的一轮（固定 5 选 1 玩法）。 */
+export interface StageRoundView {
+  index: number;
+  total: number;
+  npc: Array<{ speaker: string; contentEn: string; contentZh: string }>;
+  options: StageRoundOption[];
+}
+
 export interface StageDialogue {
   sessionId: number;
   status: string;
+  /** 玩法模式：choice = 固定 5 选 1 */
+  mode?: 'choice';
   turnCount: number;
   goalReached: boolean;
   cleared: boolean;
+  /** 总轮数（固定剧本） */
+  totalRounds?: number;
+  /** 本局累计答错次数 */
+  wrongCount?: number;
+  /** 答错上限（达到即闯关失败） */
+  maxWrong?: number;
+  /** 当前待作答的一轮（已结束/失败时为 null） */
+  currentRound?: StageRoundView | null;
   /** 当前是否显示中文翻译 */
   showTranslation: boolean;
-  /** 当前候选英文短句（动态更新） */
+  /** 旧版动态候选短句（选项玩法恒为空，仅兼容保留） */
   hints: StageDialogueHint[];
   title: string;
   intro: string;
@@ -585,6 +610,15 @@ export interface StageDialogue {
   messages: StageDialogueMessage[];
   summary: string | null;
   feedback: StageFeedback | null;
+}
+
+/** 选一次回答的结果。 */
+export interface StageAnswerResult {
+  correct: boolean;
+  /** 是否因累计答错达到上限而闯关失败 */
+  failed: boolean;
+  /** 作答后的最新会话视图 */
+  view: StageDialogue;
 }
 
 /** 一轮对话结果。 */

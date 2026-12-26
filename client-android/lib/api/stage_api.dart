@@ -73,10 +73,22 @@ class StageApi {
     }
   }
 
+  /// 选择一个回答提交判题（选错原地重选，累计 3 次失败需重新开始）。
+  Future<StageAnswerResult> answer(int id, int optionId) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        '/client/stages/$id/dialogue/answer',
+        data: <String, dynamic>{'optionId': optionId},
+      );
+      return StageAnswerResult.fromJson(_data(response));
+    } on DioException catch (error) {
+      throw _wrap(error);
+    }
+  }
+
   /// 发送一句用户发言，返回 AI 本轮回复 + 进度。
   ///
-  /// [showTranslation] 跟随当前翻译开关：模型据此决定本轮是否给中文翻译，
-  /// 关掉翻译通关能拿 +50% 经验（服务端按全程是否开启判定）。
+  /// 旧版自由输入接口已停用，新玩法请使用 [answer]。
   Future<StageTurnResult> sendMessage(
     int id,
     String content, {

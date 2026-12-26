@@ -19,7 +19,6 @@ import { StageService } from '../src/modules/client/stage/stage.service.js';
 import { STAGE_STORIES } from '../src/modules/client/stage/stage-stories.js';
 import { makeStageScriptMock, makeStageStoryMock, seedScriptRows, seedStoryRows } from './helpers/stage-story-mock.js';
 
-const FIRST_STORY = STAGE_STORIES[0]; // 便利店的清晨（日常生活）
 const SECOND_STORY = STAGE_STORIES[1]; // 空房间的第一晚（居家生活，另一个剧本）
 
 function makeService() {
@@ -237,76 +236,136 @@ describe('getStages：场景 → 剧本 → 关卡 组装与解锁', () => {
   });
 });
 
-describe('对话与通关：主键 storyId，进度按关卡记', () => {
-  it('startDialogue 建会话写 storyId/categoryId 与开场白；再次进入续聊同一会话', async () => {
+describe('固定选项闯关：选对推进 / 答错累计 / 3 次失败', () => {
+  type Round = {
+    npc: Array<{ speaker: string; contentEn: string; contentZh: string }>;
+    options: Array<{ en: string; zh: string }>;
+    answer: number;
+  };
+  const roundsOf = (stories: Array<Record<string, any>>): Round[] => stories[0]!.scriptRounds as Round[];
+
+  it('startDialogue 建会话写 storyId/categoryId 与第一轮 NPC 台词；再次进入续聊同一会话', async () => {
     const { service, sessions, messages, stories, scripts } = makeService();
     const storyId = Number(stories[0].id);
+    const rounds = roundsOf(stories);
     const view = await service.startDialogue(1, storyId);
     expect(view.sessionId).toBeTruthy();
+    expect(view.mode).toBe('choice');
+    expect(view.totalRounds).toBe(rounds.length);
+    expect(view.currentRound?.options).toHaveLength(5);
+    expect(view.currentRound?.options.map((item) => item.id).sort()).toEqual([0, 1, 2, 3, 4]);
+    expect(view.currentRound && 'answer' in view.currentRound).toBe(false);
     expect(sessions[0].storyId).toBe(stories[0].id);
     expect(sessions[0].categoryId).toBe(scripts[0].categoryId);
-    expect(messages.length).toBe(FIRST_STORY.opening.length);
+    expect(messages.length).toBe(rounds[0]!.npc.length);
 
     const again = await service.startDialogue(1, storyId);
     expect(sessions).toHaveLength(1);
     expect(again.sessionId).toBe(view.sessionId);
   });
 
-  it('聊够 minTurns 且目标达成 → 通关，进度写 (userId, storyId)', async () => {
+  it('全部选对 → 最后一轮通关，进度写 (userId, storyId)，且游玩全程不调用 AI', async () => {
     const { service, progressRows, stories, ai } = makeService();
     const storyId = Number(stories[0].id);
+    const rounds = roundsOf(stories);
     await service.startDialogue(1, storyId);
-    for (let i = 0; i < FIRST_STORY.minTurns - 1; i += 1) {
-      const result = await service.sendMessage(1, storyId, `Could I get a coffee, please? ${i}`);
-      expect(result.cleared).toBe(false);
+    let last: Awaited<ReturnType<typeof service.answer>> | undefined;
+    for (let i = 0; i < rounds.length; i += 1) {
+      last = await service.answer(1, storyId, rounds[i]!.answer);
+      expect(last.correct).toBe(true);
+      expect(last.failed).toBe(false);
+      expect(last.view.turnCount).toBe(i + 1);
+      expect(last.view.cleared).toBe(i === rounds.length - 1);
+      if (i < rounds.length - 1) {
+        expect(last.view.currentRound?.index).toBe(i + 1);
+      } else {
+        expect(last.view.currentRound).toBeNull();
+      }
     }
-    const last = await service.sendMessage(1, storyId, 'That’s all, thanks a lot.');
-    expect(last.cleared).toBe(true);
+    expect(last?.view.cleared).toBe(true);
+    expect(last?.view.status).toBe('completed');
     const row = progressRows.find((item) => item.storyId === stories[0].id);
     expect(row?.dialogueClearedAt).toBeTruthy();
-    expect(ai.stageDialogueTurn).toHaveBeenCalled();
+    expect(row?.dialogueTurns).toBe(rounds.length);
+    expect(ai.stageDialogueTurn).not.toHaveBeenCalled();
   });
 
-  it('目标一直没达成 → 撞 maxTurns 结束也不通关', async () => {
-    const { service, stories, ai, progressRows } = makeService();
-    ai.stageDialogueTurn.mockImplementation(async () => ({
-      replies: [{ speaker: 'Maya', contentEn: 'Hmm?', contentZh: '嗯？' }],
-      goalReached: false,
-      hints: [],
-      ended: false,
-    }));
+  it('选错原地重选并累计错误；第 3 次答错判失败，不写进度，重开回到第 1 轮', async () => {
+    const { service, progressRows, stories, sessions } = makeService();
+    const storyId = Number(stories[0].id);
+    const rounds = roundsOf(stories);
+    await service.startDialogue(1, storyId);
+    const wrong = (rounds[0]!.answer + 1) % 5;
+
+    const first = await service.answer(1, storyId, wrong);
+    expect(first.correct).toBe(false);
+    expect(first.failed).toBe(false);
+    expect(first.view.wrongCount).toBe(1);
+    expect(first.view.status).toBe('active');
+    expect(first.view.currentRound?.index).toBe(0);
+
+    const second = await service.answer(1, storyId, wrong);
+    expect(second.failed).toBe(false);
+    expect(second.view.wrongCount).toBe(2);
+
+    const third = await service.answer(1, storyId, wrong);
+    expect(third.correct).toBe(false);
+    expect(third.failed).toBe(true);
+    expect(third.view.status).toBe('failed');
+    expect(third.view.currentRound).toBeNull();
+    expect(progressRows.find((item) => item.storyId === stories[0].id)).toBeUndefined();
+
+    const fresh = await service.startDialogue(1, storyId, true);
+    expect(fresh.status).toBe('active');
+    expect(fresh.turnCount).toBe(0);
+    expect(fresh.wrongCount).toBe(0);
+    expect(fresh.currentRound?.index).toBe(0);
+    expect(sessions).toHaveLength(2);
+
+    // 非法的选项 id 直接 400
+    await expect(service.answer(1, storyId, 99)).rejects.toMatchObject({ code: 400 });
+  });
+
+  it('答错但未达上限时选对可以继续推进', async () => {
+    const { service, stories } = makeService();
+    const storyId = Number(stories[0].id);
+    const rounds = roundsOf(stories);
+    await service.startDialogue(1, storyId);
+    await service.answer(1, storyId, (rounds[0]!.answer + 1) % 5);
+    const ok = await service.answer(1, storyId, rounds[0]!.answer);
+    expect(ok.correct).toBe(true);
+    expect(ok.view.turnCount).toBe(1);
+    expect(ok.view.wrongCount).toBe(1);
+    expect(ok.view.currentRound?.index).toBe(1);
+  });
+
+  it('旧的自由输入已停用：sendMessage 返回 400', async () => {
+    const { service, stories } = makeService();
     const storyId = Number(stories[0].id);
     await service.startDialogue(1, storyId);
-    let result = await service.sendMessage(1, storyId, 'Hello there.');
-    for (let i = 0; i < FIRST_STORY.maxTurns; i += 1) {
-      result = await service.sendMessage(1, storyId, `Still here ${i}`);
-      if (result.ended) break;
-    }
-    expect(result.ended).toBe(true);
-    expect(result.cleared).toBe(false);
-    expect(progressRows.find((item) => item.storyId === stories[0].id)).toBeUndefined();
+    await expect(service.sendMessage(1, storyId, 'hello')).rejects.toMatchObject({ code: 400 });
   });
 
   it('通关后同剧本下一关解锁', async () => {
     const { service, stories } = makeService();
     const storyId = Number(stories[0].id);
+    const rounds = roundsOf(stories);
     await service.startDialogue(1, storyId);
-    for (let i = 0; i < FIRST_STORY.minTurns - 1; i += 1) await service.sendMessage(1, storyId, `Coffee please ${i}`);
-    await service.sendMessage(1, storyId, 'That’s all, thanks.');
+    for (const round of rounds) await service.answer(1, storyId, round.answer);
 
     const overview = await service.getStages(1);
     const chapter = overview.chapters.find((c) => c.stages.some((s) => s.id === storyId))!;
     const index = chapter.stages.findIndex((s) => s.id === storyId);
-    expect(chapter.stages[index].cleared).toBe(true);
-    if (chapter.stages[index + 1]) expect(chapter.stages[index + 1].unlocked).toBe(true);
+    expect(chapter.stages[index]!.cleared).toBe(true);
+    if (chapter.stages[index + 1]) expect(chapter.stages[index + 1]!.unlocked).toBe(true);
   });
 
   it('claim 幂等：key = stage:{userId}:{storyId}，重复领取不重复发 XP', async () => {
     const { service, stories, xpLogs } = makeService();
     const storyId = Number(stories[0].id);
+    const rounds = roundsOf(stories);
     await service.startDialogue(1, storyId);
-    for (let i = 0; i < FIRST_STORY.minTurns - 1; i += 1) await service.sendMessage(1, storyId, `Coffee please ${i}`);
-    await service.sendMessage(1, storyId, 'That’s all, thanks.');
+    for (const round of rounds) await service.answer(1, storyId, round.answer);
 
     const first = await service.claim(1, storyId);
     expect(first.awarded).toBe(true);
@@ -321,6 +380,12 @@ describe('对话与通关：主键 storyId，进度按关卡记', () => {
     const { service, stories } = makeService();
     await expect(service.claim(1, Number(stories[0].id))).rejects.toMatchObject({ code: 400 });
     await expect(service.claim(1, 9999)).rejects.toMatchObject({ code: 404 });
+  });
+
+  it('未生成固定剧本的关卡不能开始闯关（400）', async () => {
+    const { service, stories } = makeService();
+    stories[0]!.scriptRounds = null;
+    await expect(service.startDialogue(1, Number(stories[0].id))).rejects.toMatchObject({ code: 400 });
   });
 });
 

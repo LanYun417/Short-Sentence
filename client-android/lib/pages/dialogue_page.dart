@@ -1,10 +1,9 @@
-/// AI 对话闯关页（路由 /stages/:id）：和 1~3 个 AI 角色围绕目标对话。
+/// 情景闯关 · 固定选项作答页（路由 /stages/:id）。
 ///
-/// 与 Web 端 `stages/[id].vue` 对齐：用户发言在右、NPC 在左带 emoji 头像；
-/// 翻译开关关掉可拿 +50% 经验（服务端按全程是否开启判定）；聊够 minTurns 且
-/// 达成目标即通关；结束或通关后给中文复盘（summary + highlights/improvements）。
-///
-/// 不引入 SSE：模型返回结构化 JSON，整段一次性渲染。
+/// 与 Web 端 `stages/[id].vue` 对齐：每轮 NPC 说 1~2 句，玩家从 5 个预生成选项里
+/// 选出正确回答（游玩时不调用 AI）。选对推进下一轮，最后一轮选对即通关；
+/// 选错原地重选并累计错误，累计 3 次判闯关失败，需重新开始。
+/// 翻译开关关掉可拿 +50% 经验（服务端按作答时是否开着翻译判定）。
 library;
 
 import 'package:flutter/material.dart';
@@ -18,12 +17,7 @@ import '../theme.dart';
 import '../widgets/app_card.dart';
 import '../widgets/press_scale.dart';
 
-/// 模型没给候选短句时的兜底提示（点一下填入输入框）。
-const List<StageDialogueHint> _fallbackHints = <StageDialogueHint>[
-  StageDialogueHint(en: 'Could you tell me more about this?', zh: '你能多讲讲这个吗？'),
-  StageDialogueHint(en: "What do you think we should do?", zh: '你觉得我们该怎么做？'),
-  StageDialogueHint(en: "Let's practice this together.", zh: '我们一起练吧。'),
-];
+const List<String> _optionLabels = <String>['A', 'B', 'C', 'D', 'E'];
 
 class DialoguePage extends ConsumerStatefulWidget {
   const DialoguePage({required this.id, this.scriptId, super.key});
@@ -39,17 +33,18 @@ class DialoguePage extends ConsumerStatefulWidget {
 }
 
 class _DialoguePageState extends ConsumerState<DialoguePage> {
-  final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
 
   StageDialogue? _dialogue;
   List<StageDialogueMessage> _messages = <StageDialogueMessage>[];
   bool _loading = true;
-  bool _sending = false;
+  bool _submitting = false;
   bool _ending = false;
   bool _showTranslation = true;
   bool _claimed = false;
   String? _error;
+  int? _wrongOptionId;
+  String? _wrongTip;
 
   /// nameEn → emoji，给 NPC 消息找头像。
   Map<String, String> get _roleEmoji {
@@ -60,6 +55,10 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
     return map;
   }
 
+  bool get _ended => _dialogue != null && _dialogue!.status != 'active';
+
+  bool get _cleared => _dialogue?.cleared ?? false;
+
   @override
   void initState() {
     super.initState();
@@ -68,15 +67,23 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
 
   @override
   void dispose() {
-    _input.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _applyDialogue(StageDialogue dialogue) {
+    _dialogue = dialogue;
+    _messages = List<StageDialogueMessage>.from(dialogue.messages);
+    _showTranslation = dialogue.showTranslation;
+    _claimed = false;
   }
 
   Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
+      _wrongOptionId = null;
+      _wrongTip = null;
     });
     try {
       final api = ref.read(stageApiProvider);
@@ -84,12 +91,10 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
       final dialogue = existing ?? await api.startDialogue(widget.id);
       if (!mounted) return;
       setState(() {
-        _dialogue = dialogue;
-        _messages = List<StageDialogueMessage>.from(dialogue.messages);
-        _showTranslation = dialogue.showTranslation;
-        _claimed = dialogue.cleared && dialogue.status == 'cleared';
+        _applyDialogue(dialogue);
         _loading = false;
       });
+      _scrollToEnd();
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -100,18 +105,20 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
   }
 
   Future<void> _restart() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _wrongOptionId = null;
+      _wrongTip = null;
+    });
     try {
       final api = ref.read(stageApiProvider);
       final dialogue = await api.startDialogue(widget.id, restart: true);
       if (!mounted) return;
       setState(() {
-        _dialogue = dialogue;
-        _messages = List<StageDialogueMessage>.from(dialogue.messages);
-        _showTranslation = dialogue.showTranslation;
-        _claimed = dialogue.cleared;
+        _applyDialogue(dialogue);
         _loading = false;
       });
+      _scrollToEnd();
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -121,84 +128,46 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
     }
   }
 
-  Future<void> _send() async {
-    final text = _input.text.trim();
-    if (text.isEmpty || _sending || _ended) {
+  /// 点选一个回答提交判题。
+  Future<void> _pick(int optionId) async {
+    if (_submitting || _ending || _ended) {
       return;
     }
-    _input.clear();
-    final userMsg = StageDialogueMessage(
-      id: -1,
-      role: 'user',
-      speaker: null,
-      contentEn: text,
-      contentZh: null,
-      createdAt: DateTime.now(),
-    );
     setState(() {
-      _sending = true;
-      _messages.add(userMsg);
+      _submitting = true;
+      _wrongTip = null;
     });
-    _scrollToEnd();
     try {
-      final api = ref.read(stageApiProvider);
-      final result = await api.sendMessage(widget.id, text, showTranslation: _showTranslation);
+      final result = await ref.read(stageApiProvider).answer(widget.id, optionId);
       if (!mounted) return;
-      final replies = result.replies
-          .map(
-            (reply) => StageDialogueMessage(
-              id: -1,
-              role: 'npc',
-              speaker: reply.speaker,
-              contentEn: reply.contentEn,
-              contentZh: reply.contentZh,
-              createdAt: DateTime.now(),
-            ),
-          )
-          .toList();
       setState(() {
-        _messages.addAll(replies);
-        _sending = false;
-        _dialogue = _dialogue?.copyWith(
-          turnCount: result.turnCount,
-          hints: result.hints,
-        );
+        _dialogue = result.view;
+        _messages = List<StageDialogueMessage>.from(result.view.messages);
+        _showTranslation = result.view.showTranslation;
+        _submitting = false;
+        if (!result.correct && !result.failed) {
+          _wrongOptionId = optionId;
+          _wrongTip =
+              '这个回答不太合适，再想想（已错 ${result.view.wrongCount}/${result.view.maxWrong}）';
+        } else {
+          _wrongOptionId = null;
+          _wrongTip = null;
+        }
       });
       _scrollToEnd();
-
-      if (result.ended || result.cleared) {
-        await _finish();
+      if (!mounted) return;
+      if (result.failed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('闯关失败，重新开始吧')),
+        );
+      } else if (result.view.cleared) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('通关成功！')),
+        );
       }
     } on ApiException catch (error) {
       if (!mounted) return;
-      setState(() {
-        _sending = false;
-        // 撤回刚才那句用户发言，避免卡在半截
-        _messages.removeLast();
-      });
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    }
-  }
-
-  /// 主动结束或模型判定结束时，拉最终复盘。
-  Future<void> _finish() async {
-    if (_ending) {
-      return;
-    }
-    setState(() => _ending = true);
-    try {
-      final api = ref.read(stageApiProvider);
-      final finalD = await api.endDialogue(widget.id);
-      if (!mounted) return;
-      setState(() {
-        _dialogue = finalD;
-        _messages = List<StageDialogueMessage>.from(finalD.messages);
-        _ending = false;
-      });
-      _scrollToEnd();
-    } on ApiException catch (error) {
-      if (!mounted) return;
-      setState(() => _ending = false);
+      setState(() => _submitting = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
@@ -213,6 +182,46 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() => _showTranslation = !value);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+
+  Future<void> _confirmEnd() async {
+    if (_ending || _ended) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('放弃本关'),
+        content: const Text('放弃后本局不计通关，可以重新开始。确定放弃？'),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('继续答题'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('放弃'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    setState(() => _ending = true);
+    try {
+      final view = await ref.read(stageApiProvider).endDialogue(widget.id);
+      if (!mounted) return;
+      setState(() {
+        _dialogue = view;
+        _messages = List<StageDialogueMessage>.from(view.messages);
+        _ending = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _ending = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
@@ -234,10 +243,17 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
     }
   }
 
-  bool get _ended =>
-      _dialogue?.status == 'ended' ||
-      _dialogue?.status == 'cleared' ||
-      (_dialogue?.feedback != null);
+  void _backToMap() {
+    if (widget.scriptId != null) {
+      ref.invalidate(stageScriptProvider(widget.scriptId!));
+    }
+    ref.invalidate(stageOverviewProvider);
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/stages');
+    }
+  }
 
   void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -264,7 +280,7 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
           icon: const Icon(Icons.chevron_left_rounded, size: 24),
           onPressed: () => context.pop(),
         ),
-        title: Text(_dialogue?.title ?? '情景对话'),
+        title: Text(_dialogue?.title ?? '情景闯关'),
         centerTitle: true,
         actions: <Widget>[
           Row(
@@ -273,7 +289,7 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
               Switch(
                 value: _showTranslation,
                 activeColor: colors.brand,
-                onChanged: _ended ? null : _toggleTranslation,
+                onChanged: _ended || _loading ? null : _toggleTranslation,
               ),
             ],
           ),
@@ -288,7 +304,14 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
                 ? Padding(
                     padding: const EdgeInsets.all(16),
                     child: AppCard(
-                      child: Text('加载失败：$_error', style: TextStyle(color: colors.danger)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text('加载失败：$_error', style: TextStyle(color: colors.danger)),
+                          const SizedBox(height: 10),
+                          OutlinedButton(onPressed: _load, child: const Text('重试')),
+                        ],
+                      ),
                     ),
                   )
                 : _buildBody(colors),
@@ -298,7 +321,7 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
 
   Widget _buildBody(AppColors colors) {
     final dialogue = _dialogue!;
-    final hints = dialogue.hints.isNotEmpty ? dialogue.hints : _fallbackHints;
+    final round = _ended ? null : dialogue.currentRound;
 
     return Column(
       children: <Widget>[
@@ -330,8 +353,29 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            '${dialogue.turnCount} / ${dialogue.minTurns} 轮起',
+                            _ended
+                                ? '共 ${dialogue.totalRounds} 轮'
+                                : '第 ${dialogue.turnCount + 1} / ${dialogue.totalRounds} 轮',
                             style: TextStyle(fontSize: 10.5, color: colors.inkSoft),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: dialogue.wrongCount >= dialogue.maxWrong
+                                ? colors.danger.withValues(alpha: 0.12)
+                                : colors.cardMuted,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '容错 ${dialogue.wrongCount}/${dialogue.maxWrong}',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: dialogue.wrongCount >= dialogue.maxWrong
+                                  ? colors.danger
+                                  : colors.inkSoft,
+                            ),
                           ),
                         ),
                       ],
@@ -372,132 +416,108 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (_messages.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: Text(
-                      dialogue.intro.isNotEmpty ? dialogue.intro : '开始你的第一句吧！',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, height: 1.6, color: colors.inkSoft),
-                    ),
-                  ),
-                )
-              else
-                for (final message in _messages)
-                  _Bubble(
-                    message: message,
-                    colors: colors,
-                    showTranslation: _showTranslation,
-                    emoji: message.role == 'user' ? null : (_roleEmoji[message.speaker] ?? '🤖'),
-                  ),
-              if (_ended) _Recap(dialogue: dialogue, claimed: _claimed, onClaim: _claim),
+              for (final message in _messages)
+                _Bubble(
+                  message: message,
+                  colors: colors,
+                  showTranslation: _showTranslation,
+                  emoji: message.role == 'user' ? null : (_roleEmoji[message.speaker] ?? '🤖'),
+                ),
+              if (_ended)
+                _Recap(
+                  dialogue: dialogue,
+                  claimed: _claimed,
+                  onClaim: _claim,
+                ),
               const SizedBox(height: 8),
             ],
           ),
         ),
 
-        // 复盘前：候选短句 + 输入区
+        // 进行中：固定 5 选 1 选项
         if (!_ended) ...<Widget>[
-          if (hints.isNotEmpty)
-            SizedBox(
-              height: 34,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: hints.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, index) {
-                  final hint = hints[index];
-                  return PressScale(
-                    onTap: _sending ? null : () => _input.text = hint.en,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: colors.cardMuted,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        hint.en,
-                        style: TextStyle(fontSize: 11.5, color: colors.inkSoft),
-                      ),
-                    ),
-                  );
-                },
+          if (round != null)
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              decoration: BoxDecoration(
+                color: colors.card,
+                border: Border(top: BorderSide(color: colors.line)),
               ),
-            ),
-          if (!_showTranslation)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-              child: Row(
-                children: <Widget>[
-                  Icon(Icons.bolt_rounded, size: 14, color: colors.gold),
-                  const SizedBox(width: 4),
-                  Text(
-                    '已关闭翻译，通关经验 +50%',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: colors.gold),
-                  ),
-                ],
-              ),
-            ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            decoration: BoxDecoration(
-              color: colors.card,
-              border: Border(top: BorderSide(color: colors.line)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      minLines: 1,
-                      maxLines: 3,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      style: TextStyle(fontSize: 14, color: colors.ink),
-                      decoration: InputDecoration(
-                        hintText: '用英语说点什么…',
-                        hintStyle: TextStyle(fontSize: 14, color: colors.inkFaint),
-                        filled: true,
-                        fillColor: colors.cardMuted,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    if (_wrongTip != null)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: colors.danger.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  PressScale(
-                    onTap: _sending ? null : _send,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: <Color>[Color(0xFF0EA5E9), Color(0xFF6366F1)],
+                        child: Text(
+                          _wrongTip!,
+                          style: TextStyle(fontSize: 11.5, color: colors.danger),
                         ),
-                        borderRadius: BorderRadius.circular(14),
                       ),
-                      child: _sending
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Icon(Icons.send_rounded, color: Colors.white, size: 20),
+                    Text(
+                      '选出最合适的回答：',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: colors.inkSoft),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.of(context).size.height * 0.42,
+                      ),
+                      child: SingleChildScrollView(
+                        child: Column(
+                          children: <Widget>[
+                            for (var i = 0; i < round.options.length; i += 1)
+                              _OptionTile(
+                                label: _optionLabels.length > i ? _optionLabels[i] : '${i + 1}',
+                                option: round.options[i],
+                                wrong: _wrongOptionId == round.options[i].id,
+                                showTranslation: _showTranslation,
+                                disabled: _submitting,
+                                colors: colors,
+                                onTap: () => _pick(round.options[i].id),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            _showTranslation
+                                ? '关掉右上「翻译」通关经验 +50% · 选错可重选，累计错 ${dialogue.maxWrong} 次本关失败'
+                                : '已隐藏翻译 · 选错可重选，累计错 ${dialogue.maxWrong} 次本关失败',
+                            style: TextStyle(fontSize: 10, height: 1.4, color: colors.inkFaint),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _ending ? null : _confirmEnd,
+                          style: TextButton.styleFrom(
+                            minimumSize: Size.zero,
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            '放弃本关',
+                            style: TextStyle(fontSize: 11, color: colors.inkFaint),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ] else ...<Widget>[
-          // 复盘后：再聊一次 / 返回地图
+        ] else
           Container(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             decoration: BoxDecoration(
@@ -511,19 +531,13 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: _restart,
-                      child: const Text('再聊一次'),
+                      child: Text(_cleared ? '再挑战一次' : '重新开始'),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton(
-                      onPressed: () {
-                        if (widget.scriptId != null) {
-                          ref.invalidate(stageScriptProvider(widget.scriptId!));
-                        }
-                        ref.invalidate(stageOverviewProvider);
-                        context.pop();
-                      },
+                      onPressed: _backToMap,
                       child: const Text('返回地图'),
                     ),
                   ),
@@ -531,8 +545,93 @@ class _DialoguePageState extends ConsumerState<DialoguePage> {
               ),
             ),
           ),
-        ],
       ],
+    );
+  }
+}
+
+/// 一个选项卡片（A~E + 英文 + 中文；选错标红）。
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
+    required this.label,
+    required this.option,
+    required this.wrong,
+    required this.showTranslation,
+    required this.disabled,
+    required this.colors,
+    required this.onTap,
+  });
+
+  final String label;
+  final StageRoundOption option;
+  final bool wrong;
+  final bool showTranslation;
+  final bool disabled;
+  final AppColors colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: PressScale(
+        onTap: disabled ? null : onTap,
+        scale: 0.98,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: wrong ? colors.danger.withValues(alpha: 0.08) : colors.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: wrong ? colors.danger.withValues(alpha: 0.5) : colors.line,
+              width: 1.2,
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 22,
+                height: 22,
+                margin: const EdgeInsets.only(top: 1),
+                decoration: BoxDecoration(
+                  color: wrong ? colors.danger : colors.cardMuted,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: wrong ? Colors.white : colors.inkSoft,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      option.en,
+                      style: TextStyle(fontSize: 13.5, height: 1.45, color: colors.ink),
+                    ),
+                    if (showTranslation && option.zh.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        option.zh,
+                        style: TextStyle(fontSize: 11, height: 1.4, color: colors.inkFaint),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -612,24 +711,36 @@ class _Bubble extends StatelessWidget {
                             ),
                           ],
                   ),
-                  child: Text(
-                    message.contentEn,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.5,
-                      color: isUser ? Colors.white : colors.ink,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        message.contentEn,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.5,
+                          color: isUser ? Colors.white : colors.ink,
+                        ),
+                      ),
+                      if (showTranslation &&
+                          message.contentZh != null &&
+                          message.contentZh!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(
+                            message.contentZh!,
+                            style: TextStyle(
+                              fontSize: 11,
+                              height: 1.4,
+                              color: isUser
+                                  ? Colors.white.withValues(alpha: 0.78)
+                                  : colors.inkFaint,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                // 中文翻译跟随「翻译」开关：关掉后隐藏（与 Web 端一致；服务端按全程是否开启判 +50% 经验）
-                if (showTranslation && !isUser && message.contentZh != null && message.contentZh!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4, top: 4),
-                    child: Text(
-                      message.contentZh!,
-                      style: TextStyle(fontSize: 11.5, color: colors.inkFaint, height: 1.4),
-                    ),
-                  ),
               ],
             ),
           ),
@@ -639,7 +750,7 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-/// 复盘面板：通关/结束后的中文总结 + 亮点 + 改进 + 领奖。
+/// 复盘面板：通关 / 失败 / 放弃后的总结 + 亮点 + 改进 + 领奖。
 class _Recap extends StatelessWidget {
   const _Recap({
     required this.dialogue,
@@ -654,8 +765,10 @@ class _Recap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final cleared = dialogue.cleared || dialogue.status == 'cleared';
+    final cleared = dialogue.cleared;
+    final failed = dialogue.status == 'failed';
     final feedback = dialogue.feedback;
+    final title = cleared ? '通关成功' : (failed ? '闯关失败' : '本局结束');
 
     return AppCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -666,17 +779,19 @@ class _Recap extends StatelessWidget {
           Row(
             children: <Widget>[
               Icon(
-                cleared ? Icons.emoji_events_rounded : Icons.menu_book_rounded,
+                cleared
+                    ? Icons.emoji_events_rounded
+                    : (failed ? Icons.gpp_bad_rounded : Icons.menu_book_rounded),
                 size: 20,
-                color: cleared ? colors.gold : colors.brand,
+                color: cleared ? colors.gold : (failed ? colors.danger : colors.brand),
               ),
               const SizedBox(width: 8),
               Text(
-                cleared ? '通关啦！' : '本轮结束',
+                title,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: cleared ? colors.gold : colors.ink,
+                  color: cleared ? colors.gold : (failed ? colors.danger : colors.ink),
                 ),
               ),
             ],
@@ -719,7 +834,7 @@ class _Recap extends StatelessWidget {
                   backgroundColor: colors.gold,
                   foregroundColor: Colors.white,
                 ),
-                child: const Text('领取奖励'),
+                child: const Text('领取通关奖励'),
               ),
             ),
           ],

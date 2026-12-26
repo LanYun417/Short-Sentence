@@ -6,10 +6,11 @@ import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { CurrentClientUser } from '../../../common/auth/auth.guard.js';
 import type { ClientUserContext } from '../../../common/types.js';
 import { IdParamDto } from '../../../common/dto/id-param.dto.js';
-import { StageMessageDto, StageTranslationDto, StartStageDialogueDto } from './stage.dto.js';
+import { StageAnswerDto, StageMessageDto, StageTranslationDto, StartStageDialogueDto } from './stage.dto.js';
 import {
   StageService,
   type ClaimResult,
+  type StageAnswerResult,
   type StageDialogueView,
   type StageOverview,
   type StageSceneDetail,
@@ -58,7 +59,17 @@ export class StageController {
     return this.stages.startDialogue(user.userId, params.id, dto.restart === true);
   }
 
-  /** 发一句 → 1~3 个角色回应 → 可能结束并给出复盘。 */
+  /** 选择回答（当前玩法）：选对进入下一轮，选错原地重选，错满 3 次本关失败。 */
+  @Post(':id/dialogue/answer')
+  answer(
+    @CurrentClientUser() user: ClientUserContext,
+    @Param() params: IdParamDto,
+    @Body() dto: StageAnswerDto,
+  ): Promise<StageAnswerResult> {
+    return this.stages.answer(user.userId, params.id, dto.optionId);
+  }
+
+  /** @deprecated 旧版自由输入（已停用，调用返回 400）。 */
   @Post(':id/dialogue/messages')
   message(
     @CurrentClientUser() user: ClientUserContext,

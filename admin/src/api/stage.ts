@@ -110,7 +110,22 @@ export function reorderStageStoriesApi(scriptId: number, ids: number[]): Promise
   return post<null>('/stages/stories/reorder', { scriptId, ids });
 }
 
-/** AI 生成关卡草稿（不落库；返回整套剧情，审核后再走新增接口保存） */
+/** AI 生成关卡草稿（不落库；返回整套剧情 + 固定选项剧本，审核后再走新增接口保存） */
 export function aiGenerateStageStoryApi(scriptId: number): Promise<StageStoryPayload> {
   return post<StageStoryPayload>('/stages/stories/ai-generate', { scriptId });
+}
+
+/** 为指定关卡生成/重新生成固定选项剧本（6~12 轮，5 选 1） */
+export function generateStageStoryRoundsApi(id: number): Promise<{ storyId: number; roundCount: number }> {
+  return post<{ storyId: number; roundCount: number }>(`/stages/stories/${id}/generate-rounds`);
+}
+
+/** 批量补齐缺失的固定选项剧本（force=true 连已生成的也重新生成） */
+export function generateMissingStageStoryRoundsApi(
+  force = false,
+): Promise<{ generated: number[]; skipped: number[]; failed: Array<{ storyId: number; error: string }> }> {
+  return post<{ generated: number[]; skipped: number[]; failed: Array<{ storyId: number; error: string }> }>(
+    '/stages/stories/generate-rounds',
+    { force },
+  );
 }

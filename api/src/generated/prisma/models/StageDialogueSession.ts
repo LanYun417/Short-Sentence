@@ -36,6 +36,7 @@ export type StageDialogueSessionAvgAggregateOutputType = {
   storyId: number | null
   categoryId: number | null
   turnCount: number | null
+  wrongCount: number | null
 }
 
 export type StageDialogueSessionSumAggregateOutputType = {
@@ -44,6 +45,7 @@ export type StageDialogueSessionSumAggregateOutputType = {
   storyId: bigint | null
   categoryId: bigint | null
   turnCount: number | null
+  wrongCount: number | null
 }
 
 export type StageDialogueSessionMinAggregateOutputType = {
@@ -57,6 +59,7 @@ export type StageDialogueSessionMinAggregateOutputType = {
   cleared: boolean | null
   showTranslation: boolean | null
   translationUsed: boolean | null
+  wrongCount: number | null
   lastHints: string | null
   summary: string | null
   feedback: string | null
@@ -76,6 +79,7 @@ export type StageDialogueSessionMaxAggregateOutputType = {
   cleared: boolean | null
   showTranslation: boolean | null
   translationUsed: boolean | null
+  wrongCount: number | null
   lastHints: string | null
   summary: string | null
   feedback: string | null
@@ -95,6 +99,7 @@ export type StageDialogueSessionCountAggregateOutputType = {
   cleared: number
   showTranslation: number
   translationUsed: number
+  wrongCount: number
   lastHints: number
   summary: number
   feedback: number
@@ -111,6 +116,7 @@ export type StageDialogueSessionAvgAggregateInputType = {
   storyId?: true
   categoryId?: true
   turnCount?: true
+  wrongCount?: true
 }
 
 export type StageDialogueSessionSumAggregateInputType = {
@@ -119,6 +125,7 @@ export type StageDialogueSessionSumAggregateInputType = {
   storyId?: true
   categoryId?: true
   turnCount?: true
+  wrongCount?: true
 }
 
 export type StageDialogueSessionMinAggregateInputType = {
@@ -132,6 +139,7 @@ export type StageDialogueSessionMinAggregateInputType = {
   cleared?: true
   showTranslation?: true
   translationUsed?: true
+  wrongCount?: true
   lastHints?: true
   summary?: true
   feedback?: true
@@ -151,6 +159,7 @@ export type StageDialogueSessionMaxAggregateInputType = {
   cleared?: true
   showTranslation?: true
   translationUsed?: true
+  wrongCount?: true
   lastHints?: true
   summary?: true
   feedback?: true
@@ -170,6 +179,7 @@ export type StageDialogueSessionCountAggregateInputType = {
   cleared?: true
   showTranslation?: true
   translationUsed?: true
+  wrongCount?: true
   lastHints?: true
   summary?: true
   feedback?: true
@@ -276,6 +286,7 @@ export type StageDialogueSessionGroupByOutputType = {
   cleared: boolean
   showTranslation: boolean
   translationUsed: boolean
+  wrongCount: number
   lastHints: string | null
   summary: string | null
   feedback: string | null
@@ -318,6 +329,7 @@ export type StageDialogueSessionWhereInput = {
   cleared?: Prisma.BoolFilter<"StageDialogueSession"> | boolean
   showTranslation?: Prisma.BoolFilter<"StageDialogueSession"> | boolean
   translationUsed?: Prisma.BoolFilter<"StageDialogueSession"> | boolean
+  wrongCount?: Prisma.IntFilter<"StageDialogueSession"> | number
   lastHints?: Prisma.StringNullableFilter<"StageDialogueSession"> | string | null
   summary?: Prisma.StringNullableFilter<"StageDialogueSession"> | string | null
   feedback?: Prisma.StringNullableFilter<"StageDialogueSession"> | string | null
@@ -338,6 +350,7 @@ export type StageDialogueSessionOrderByWithRelationInput = {
   cleared?: Prisma.SortOrder
   showTranslation?: Prisma.SortOrder
   translationUsed?: Prisma.SortOrder
+  wrongCount?: Prisma.SortOrder
   lastHints?: Prisma.SortOrderInput | Prisma.SortOrder
   summary?: Prisma.SortOrderInput | Prisma.SortOrder
   feedback?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -362,6 +375,7 @@ export type StageDialogueSessionWhereUniqueInput = Prisma.AtLeast<{
   cleared?: Prisma.BoolFilter<"StageDialogueSession"> | boolean
   showTranslation?: Prisma.BoolFilter<"StageDialogueSession"> | boolean
   translationUsed?: Prisma.BoolFilter<"StageDialogueSession"> | boolean
+  wrongCount?: Prisma.IntFilter<"StageDialogueSession"> | number
   lastHints?: Prisma.StringNullableFilter<"StageDialogueSession"> | string | null
   summary?: Prisma.StringNullableFilter<"StageDialogueSession"> | string | null
   feedback?: Prisma.StringNullableFilter<"StageDialogueSession"> | string | null
@@ -382,6 +396,7 @@ export type StageDialogueSessionOrderByWithAggregationInput = {
   cleared?: Prisma.SortOrder
   showTranslation?: Prisma.SortOrder
   translationUsed?: Prisma.SortOrder
+  wrongCount?: Prisma.SortOrder
   lastHints?: Prisma.SortOrderInput | Prisma.SortOrder
   summary?: Prisma.SortOrderInput | Prisma.SortOrder
   feedback?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -409,6 +424,7 @@ export type StageDialogueSessionScalarWhereWithAggregatesInput = {
   cleared?: Prisma.BoolWithAggregatesFilter<"StageDialogueSession"> | boolean
   showTranslation?: Prisma.BoolWithAggregatesFilter<"StageDialogueSession"> | boolean
   translationUsed?: Prisma.BoolWithAggregatesFilter<"StageDialogueSession"> | boolean
+  wrongCount?: Prisma.IntWithAggregatesFilter<"StageDialogueSession"> | number
   lastHints?: Prisma.StringNullableWithAggregatesFilter<"StageDialogueSession"> | string | null
   summary?: Prisma.StringNullableWithAggregatesFilter<"StageDialogueSession"> | string | null
   feedback?: Prisma.StringNullableWithAggregatesFilter<"StageDialogueSession"> | string | null
@@ -428,6 +444,7 @@ export type StageDialogueSessionCreateInput = {
   cleared?: boolean
   showTranslation?: boolean
   translationUsed?: boolean
+  wrongCount?: number
   lastHints?: string | null
   summary?: string | null
   feedback?: string | null
@@ -448,6 +465,7 @@ export type StageDialogueSessionUncheckedCreateInput = {
   cleared?: boolean
   showTranslation?: boolean
   translationUsed?: boolean
+  wrongCount?: number
   lastHints?: string | null
   summary?: string | null
   feedback?: string | null
@@ -468,6 +486,7 @@ export type StageDialogueSessionUpdateInput = {
   cleared?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showTranslation?: Prisma.BoolFieldUpdateOperationsInput | boolean
   translationUsed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  wrongCount?: Prisma.IntFieldUpdateOperationsInput | number
   lastHints?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   summary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   feedback?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -488,6 +507,7 @@ export type StageDialogueSessionUncheckedUpdateInput = {
   cleared?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showTranslation?: Prisma.BoolFieldUpdateOperationsInput | boolean
   translationUsed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  wrongCount?: Prisma.IntFieldUpdateOperationsInput | number
   lastHints?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   summary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   feedback?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -508,6 +528,7 @@ export type StageDialogueSessionCreateManyInput = {
   cleared?: boolean
   showTranslation?: boolean
   translationUsed?: boolean
+  wrongCount?: number
   lastHints?: string | null
   summary?: string | null
   feedback?: string | null
@@ -527,6 +548,7 @@ export type StageDialogueSessionUpdateManyMutationInput = {
   cleared?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showTranslation?: Prisma.BoolFieldUpdateOperationsInput | boolean
   translationUsed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  wrongCount?: Prisma.IntFieldUpdateOperationsInput | number
   lastHints?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   summary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   feedback?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -546,6 +568,7 @@ export type StageDialogueSessionUncheckedUpdateManyInput = {
   cleared?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showTranslation?: Prisma.BoolFieldUpdateOperationsInput | boolean
   translationUsed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  wrongCount?: Prisma.IntFieldUpdateOperationsInput | number
   lastHints?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   summary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   feedback?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -571,6 +594,7 @@ export type StageDialogueSessionCountOrderByAggregateInput = {
   cleared?: Prisma.SortOrder
   showTranslation?: Prisma.SortOrder
   translationUsed?: Prisma.SortOrder
+  wrongCount?: Prisma.SortOrder
   lastHints?: Prisma.SortOrder
   summary?: Prisma.SortOrder
   feedback?: Prisma.SortOrder
@@ -585,6 +609,7 @@ export type StageDialogueSessionAvgOrderByAggregateInput = {
   storyId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   turnCount?: Prisma.SortOrder
+  wrongCount?: Prisma.SortOrder
 }
 
 export type StageDialogueSessionMaxOrderByAggregateInput = {
@@ -598,6 +623,7 @@ export type StageDialogueSessionMaxOrderByAggregateInput = {
   cleared?: Prisma.SortOrder
   showTranslation?: Prisma.SortOrder
   translationUsed?: Prisma.SortOrder
+  wrongCount?: Prisma.SortOrder
   lastHints?: Prisma.SortOrder
   summary?: Prisma.SortOrder
   feedback?: Prisma.SortOrder
@@ -617,6 +643,7 @@ export type StageDialogueSessionMinOrderByAggregateInput = {
   cleared?: Prisma.SortOrder
   showTranslation?: Prisma.SortOrder
   translationUsed?: Prisma.SortOrder
+  wrongCount?: Prisma.SortOrder
   lastHints?: Prisma.SortOrder
   summary?: Prisma.SortOrder
   feedback?: Prisma.SortOrder
@@ -631,6 +658,7 @@ export type StageDialogueSessionSumOrderByAggregateInput = {
   storyId?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
   turnCount?: Prisma.SortOrder
+  wrongCount?: Prisma.SortOrder
 }
 
 export type StageDialogueSessionScalarRelationFilter = {
@@ -667,6 +695,7 @@ export type StageDialogueSessionCreateWithoutMessagesInput = {
   cleared?: boolean
   showTranslation?: boolean
   translationUsed?: boolean
+  wrongCount?: number
   lastHints?: string | null
   summary?: string | null
   feedback?: string | null
@@ -686,6 +715,7 @@ export type StageDialogueSessionUncheckedCreateWithoutMessagesInput = {
   cleared?: boolean
   showTranslation?: boolean
   translationUsed?: boolean
+  wrongCount?: number
   lastHints?: string | null
   summary?: string | null
   feedback?: string | null
@@ -721,6 +751,7 @@ export type StageDialogueSessionUpdateWithoutMessagesInput = {
   cleared?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showTranslation?: Prisma.BoolFieldUpdateOperationsInput | boolean
   translationUsed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  wrongCount?: Prisma.IntFieldUpdateOperationsInput | number
   lastHints?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   summary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   feedback?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -740,6 +771,7 @@ export type StageDialogueSessionUncheckedUpdateWithoutMessagesInput = {
   cleared?: Prisma.BoolFieldUpdateOperationsInput | boolean
   showTranslation?: Prisma.BoolFieldUpdateOperationsInput | boolean
   translationUsed?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  wrongCount?: Prisma.IntFieldUpdateOperationsInput | number
   lastHints?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   summary?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   feedback?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -790,6 +822,7 @@ export type StageDialogueSessionSelect<ExtArgs extends runtime.Types.Extensions.
   cleared?: boolean
   showTranslation?: boolean
   translationUsed?: boolean
+  wrongCount?: boolean
   lastHints?: boolean
   summary?: boolean
   feedback?: boolean
@@ -813,6 +846,7 @@ export type StageDialogueSessionSelectScalar = {
   cleared?: boolean
   showTranslation?: boolean
   translationUsed?: boolean
+  wrongCount?: boolean
   lastHints?: boolean
   summary?: boolean
   feedback?: boolean
@@ -821,7 +855,7 @@ export type StageDialogueSessionSelectScalar = {
   updatedAt?: boolean
 }
 
-export type StageDialogueSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "storyId" | "categoryId" | "status" | "turnCount" | "goalReached" | "cleared" | "showTranslation" | "translationUsed" | "lastHints" | "summary" | "feedback" | "startedAt" | "endedAt" | "updatedAt", ExtArgs["result"]["stageDialogueSession"]>
+export type StageDialogueSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "storyId" | "categoryId" | "status" | "turnCount" | "goalReached" | "cleared" | "showTranslation" | "translationUsed" | "wrongCount" | "lastHints" | "summary" | "feedback" | "startedAt" | "endedAt" | "updatedAt", ExtArgs["result"]["stageDialogueSession"]>
 export type StageDialogueSessionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   messages?: boolean | Prisma.StageDialogueSession$messagesArgs<ExtArgs>
   _count?: boolean | Prisma.StageDialogueSessionCountOutputTypeDefaultArgs<ExtArgs>
@@ -870,9 +904,13 @@ export type $StageDialogueSessionPayload<ExtArgs extends runtime.Types.Extension
      */
     showTranslation: boolean
     /**
-     * 本局是否曾借助翻译（任一句话发送时翻译处于开启即记为 true，**不可逆**；反作弊：用于无翻译通关加成）
+     * 是否曾借助翻译（任一句话发送时翻译处于开启即记为 true，**不可逆**；反作弊：用于无翻译通关加成）
      */
     translationUsed: boolean
+    /**
+     * 本局累计答错次数（选项作答；达到上限判闯关失败，需重新开始）
+     */
+    wrongCount: number
     /**
      * 最近一轮模型给出的候选英文短句（JSON 数组；续聊/刷新时回显，避免丢失；null = 用剧情 starterHints）
      */
@@ -1277,6 +1315,7 @@ export interface StageDialogueSessionFieldRefs {
   readonly cleared: Prisma.FieldRef<"StageDialogueSession", 'Boolean'>
   readonly showTranslation: Prisma.FieldRef<"StageDialogueSession", 'Boolean'>
   readonly translationUsed: Prisma.FieldRef<"StageDialogueSession", 'Boolean'>
+  readonly wrongCount: Prisma.FieldRef<"StageDialogueSession", 'Int'>
   readonly lastHints: Prisma.FieldRef<"StageDialogueSession", 'String'>
   readonly summary: Prisma.FieldRef<"StageDialogueSession", 'String'>
   readonly feedback: Prisma.FieldRef<"StageDialogueSession", 'String'>

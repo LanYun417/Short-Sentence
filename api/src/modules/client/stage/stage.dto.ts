@@ -37,10 +37,25 @@ export class StageMessageDto {
   showTranslation?: boolean;
 }
 
+/** 选择回答：optionId 是当前轮选项的 id（原始下标，0~4）。 */
+export class StageAnswerDto {
+  @IsInt()
+  @Min(0)
+  @Max(4)
+  optionId!: number;
+}
+
 /** 切换翻译显示开关。 */
 export class StageTranslationDto {
   @IsBoolean()
   show!: boolean;
+}
+
+/** 批量补生成固定选项剧本（force=true 连已生成的也重新生成）。 */
+export class GenerateMissingStageRoundsDto {
+  @IsOptional()
+  @IsBoolean()
+  force?: boolean;
 }
 
 /** 生成/重新生成剧本封面。 */
@@ -226,6 +241,11 @@ export class CreateStageStoryDto {
   @ValidateNested({ each: true })
   @Type(() => StageHintDto)
   starterHints!: StageHintDto[];
+
+  /** 固定选项剧本（AI 预生成/后台审核后提交；深度校验在 service） */
+  @IsOptional()
+  @IsArray()
+  scriptRounds?: unknown[];
 }
 
 /** 编辑关卡：全字段可选；category 不允许修改（service 拦截）。 */
@@ -309,6 +329,11 @@ export class UpdateStageStoryDto {
   @ValidateNested({ each: true })
   @Type(() => StageHintDto)
   starterHints?: StageHintDto[];
+
+  /** 固定选项剧本（传新值即整体覆盖；不传保持不变） */
+  @IsOptional()
+  @IsArray()
+  scriptRounds?: unknown[];
 }
 
 /** 启停关卡。 */

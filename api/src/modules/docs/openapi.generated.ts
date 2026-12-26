@@ -13628,6 +13628,60 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
+    "/api/stages/stories/{id}/generate-rounds": {
+      "post": {
+        "tags": [
+          "情景闯关"
+        ],
+        "summary": "为指定关卡生成/重新生成固定选项剧本（6~12 轮，5 选 1）",
+        "operationId": "post__api_stages_stories__id_generate_rounds",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "路径参数 id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/stages/stories/{id}/status": {
       "post": {
         "tags": [
@@ -13730,6 +13784,61 @@ export const OPENAPI_DOC: Record<string, unknown> = {
                     },
                     "data": {
                       "$ref": "#/components/schemas/AiGenerateStageStoryDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/stages/stories/generate-rounds": {
+      "post": {
+        "tags": [
+          "情景闯关"
+        ],
+        "summary": "批量补齐缺失的固定选项剧本（静态路由，必须声明在 stories/:id 之前）",
+        "operationId": "post__api_stages_stories_generate_rounds",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateMissingStageRoundsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GenerateMissingStageRoundsDto"
                     }
                   },
                   "required": [
@@ -22144,6 +22253,72 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
+    "/api/client/stages/{id}/dialogue/answer": {
+      "post": {
+        "tags": [
+          "Stage"
+        ],
+        "summary": "选择回答（当前玩法）：选对进入下一轮，选错原地重选，错满 3 次本关失败",
+        "operationId": "post__api_client_stages__id_dialogue_answer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "路径参数 id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StageAnswerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/StageAnswerDto"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/client/stages/{id}/dialogue/end": {
       "post": {
         "tags": [
@@ -22203,7 +22378,7 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         "tags": [
           "Stage"
         ],
-        "summary": "发一句 → 1~3 个角色回应 → 可能结束并给出复盘",
+        "summary": "@deprecated 旧版自由输入（已停用，调用返回 400）",
         "operationId": "post__api_client_stages__id_dialogue_messages",
         "parameters": [
           {
@@ -24351,6 +24526,14 @@ export const OPENAPI_DOC: Record<string, unknown> = {
               "$ref": "#/components/schemas/StageHintDto"
             },
             "example": []
+          },
+          "scriptRounds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "固定选项剧本（AI 预生成/后台审核后提交；深度校验在 service）",
+            "example": []
           }
         },
         "required": [
@@ -24458,6 +24641,15 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         "required": [
           "scriptId"
         ]
+      },
+      "GenerateMissingStageRoundsDto": {
+        "type": "object",
+        "properties": {
+          "force": {
+            "type": "boolean",
+            "example": true
+          }
+        }
       },
       "ReorderStageStoriesDto": {
         "type": "object",
@@ -24570,6 +24762,14 @@ export const OPENAPI_DOC: Record<string, unknown> = {
             "items": {
               "$ref": "#/components/schemas/StageHintDto"
             },
+            "example": []
+          },
+          "scriptRounds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "固定选项剧本（传新值即整体覆盖；不传保持不变）",
             "example": []
           }
         }
@@ -25096,6 +25296,18 @@ export const OPENAPI_DOC: Record<string, unknown> = {
             "example": true
           }
         }
+      },
+      "StageAnswerDto": {
+        "type": "object",
+        "properties": {
+          "optionId": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "optionId"
+        ]
       },
       "StageMessageDto": {
         "type": "object",

@@ -15,6 +15,7 @@ import { AiCallLogService } from './ai-call-log.service.js';
 import { AiBudgetService } from './ai-budget.service.js';
 import { AiSettingsService } from './ai-settings.service.js';
 import { resolveModel } from './ai-protocol.js';
+import { extractJson, validateStageRounds, type StageRound } from '../stage/stage-rounds.js';
 import { type ApiFormat, buildChatRequest, normalizeApiFormat, parseChatResponse } from './ai-protocol.js';
 import {
   AiProviderError,
@@ -578,6 +579,52 @@ const STAGE_SUMMARY_PROMPT = [
   '- highlights and improvements: 1-2 items each, max 30 Chinese characters per item.',
   '- Be specific: quote a phrase the learner used when possible. No grading, no tables.',
 ].join('\n');
+
+/**
+ * 固定选项剧本提示词：一次性写完一整关的「NPC 台词 + 5 选 1」。
+ *
+ * 关键约束（与产品质量直接相关）：整关 6~12 轮、每轮恰好 5 个选项且仅 1 个明确正确、
+ * 干扰项要「语法自然但此刻不合场景」（不是拼写错误/胡言乱语）、正确答案位置要打散。
+ */
+const STAGE_ROUNDS_PROMPT = [
+  'You are the script writer for "Short Sentence", an English-learning app.',
+  'Write a FIXED multiple-choice role-play script for one scenario level. Learners will NOT type freely:',
+  'at every round they pick ONE of five options as their reply. The script is generated once and reused.',
+  '',
+  'SCENE, USER ROLE, GOAL and CHARACTERS are in the user message.',
+  '',
+  'HARD REQUIREMENTS:',
+  '1. Output JSON only, no markdown, exactly this shape:',
+  '   {"rounds":[{"npc":[{"speaker":"","contentEn":"","contentZh":""}],',
+  '   "options":[{"en":"","zh":""},{"en":"","zh":""},{"en":"","zh":""},{"en":"","zh":""},{"en":"","zh":""}],',
+  '   "answer":0}]}',
+  '2. Write between 6 and 12 rounds (use the given minRounds/maxRounds). The story must reach the GOAL in the last round.',
+  '3. Each round has 1-2 npc lines (1-3 max). Every "speaker" MUST exactly match one of the CHARACTERS nameEn.',
+  '   contentEn is natural spoken English at CEFR A2-B1 (4-18 words per line); contentZh is its concise Chinese translation.',
+  '4. Round 1 NPC lines open the scene naturally and invite the user to reply (they do not answer a user line).',
+  '   Each later round NPC lines react directly to the CORRECT option chosen in the previous round and push the story forward.',
+  '5. Each round has EXACTLY 5 options for the user reply: EXACTLY ONE is correct, 4 are distractors.',
+  '   - The correct option: natural, grammatical, directly responds to the NPC line just spoken, fits the user role,',
+  '     and clearly moves toward the GOAL. It must be unambiguously the best choice.',
+  '   - Each distractor: grammatically correct, natural A2-B1 English, plausible at first glance, but WRONG for this exact moment.',
+  '     Use realistic learner mistakes that stay in the everyday world of this scene: wrong item/quantity/time/place detail,',
+  '     answering a different nearby question, wrong tone or register (too blunt, too casual, overly formal),',
+  '     forgetting to mention the key detail, or slightly off-topic small talk.',
+  '     NEVER write absurd, bizarre, dangerous, illegal, emergency or comedic options (e.g. police, fire, ambulance,',
+  '     raw food, random jobs, nonsensical claims, threats). Every option must sound like a real person could say it here.',
+  '     Do NOT use broken grammar, Chinese, repeated options, or options that could also be correct.',
+  '   - Options are 4-14 words each, with accurate Chinese translations in zh. Vary sentence openings and lengths.',
+  '6. "answer" is the 0-based index of the correct option. Vary it across rounds; do not always use the same position.',
+  '7. Keep the story realistic, warm and everyday-life appropriate. No fantasy/sci-fi/horror/tragedy.',
+  '8. Make each round depend on the previous answer: the correct reply must be inferable from the NPC line just spoken.',
+].join('\n');
+
+/** 解析固定剧本模型输出（纯函数，便于单测）；不合法返回 null。 */
+export function parseStageRoundsOutput(content: string, roleNames?: ReadonlySet<string>): StageRound[] | null {
+  const parsed = extractJson(content);
+  const result = validateStageRounds(parsed, roleNames);
+  return result.ok ? result.rounds : null;
+}
 
 /** 解析一轮对话输出（纯函数，便于单测）；坏结构一律返回空回复，由调用方兜底。 */
 export function parseStageDialogueTurn(content: string): StageDialogueTurnResult {
@@ -1544,6 +1591,57 @@ export class TextChatProvider implements SentenceGenProvider {
       return draft;
     }
     throw new AiProviderError('关卡草稿连续重复或不可解析，已放弃本次生成', { retryable: true });
+  }
+
+  /**
+   * 生成固定选项剧本（整关 6~12 轮，每轮 NPC 台词 + 5 选 1，校验不过自动重试）。
+   *
+   * 与自由对话不同：生成失败宁可抛错也不入库半成品，确保用户玩到的每一关都是完整可通关的。
+   */
+  async generateStageRounds(params: {
+    title: string;
+    setting: string;
+    userRole: string;
+    goal: string;
+    roles: Array<{ nameEn: string; name: string; persona: string }>;
+    minRounds?: number;
+    maxRounds?: number;
+  }): Promise<StageRound[]> {
+    if (!this.enabled) {
+      throw new AiProviderError('AI 能力未配置（AI_AGNES_API_KEY 缺失）', { retryable: false });
+    }
+    const roleNames = new Set(params.roles.map((role) => role.nameEn));
+    const payload = {
+      title: params.title,
+      setting: params.setting,
+      userRole: params.userRole,
+      goal: params.goal,
+      characters: params.roles.map((role) => `${role.nameEn} — ${role.name} — ${role.persona}`),
+      minRounds: params.minRounds ?? 6,
+      maxRounds: params.maxRounds ?? 12,
+    };
+    const maxAttempts = 3;
+    let lastError = '输出不可解析';
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const retryHint =
+        attempt === 1
+          ? ''
+          : `\n\nIMPORTANT: your previous output was invalid (${lastError}). Fix it and return valid JSON only.`;
+      const content = await this.chat(
+        'stage_rounds_gen',
+        STAGE_ROUNDS_PROMPT,
+        `${JSON.stringify(payload)}${retryHint}`,
+        0.85,
+      );
+      const parsed = extractJson(content);
+      const checked = validateStageRounds(parsed, roleNames);
+      if (checked.ok) {
+        return checked.rounds;
+      }
+      lastError = checked.error;
+      this.logger.warn(`[Stage] 第 ${attempt}/${maxAttempts} 次固定剧本校验失败：${lastError}`);
+    }
+    throw new AiProviderError(`固定剧本生成失败：${lastError}`, { retryable: true });
   }
 
   /**

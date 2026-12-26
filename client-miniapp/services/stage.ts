@@ -6,6 +6,7 @@
  */
 import { request } from '../utils/request';
 import type {
+  StageAnswerResult,
   StageClaimResult,
   StageDialogueView,
   StageOverview,
@@ -42,6 +43,14 @@ export function sendStageMessage(stageId: number, content: string, showTranslati
   return request<StageTurnResult>(`/client/stages/${stageId}/dialogue/messages`, {
     method: 'POST',
     data: { content, showTranslation },
+  });
+}
+
+/** 选择一个回答提交判题（选错原地重选，累计 3 次失败需重新开始）。 */
+export function answerStageOption(stageId: number, optionId: number): Promise<StageAnswerResult> {
+  return request<StageAnswerResult>(`/client/stages/${stageId}/dialogue/answer`, {
+    method: 'POST',
+    data: { optionId },
   });
 }
 

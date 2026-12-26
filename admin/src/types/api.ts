@@ -1842,6 +1842,10 @@ export interface StageStoryAdminItem {
   roles: StageRoleItem[];
   opening: StageLineItem[];
   starterHints: Array<{ en: string; zh: string }>;
+  /** 固定选项剧本（含正确答案，供后台审核） */
+  scriptRounds: StageRoundItem[];
+  /** 固定剧本轮数（0 = 未生成，客户端不可闯关） */
+  roundCount: number;
   sort: number;
   /** 1 启用 / 0 停用 */
   status: number;
@@ -1849,6 +1853,26 @@ export interface StageStoryAdminItem {
   participantCount: number;
   clearedCount: number;
   createdAt: string;
+}
+
+/** 固定选项剧本的一轮 NPC 台词 */
+export interface StageRoundNpcItem {
+  speaker: string;
+  contentEn: string;
+  contentZh: string;
+}
+
+/** 固定选项剧本的一轮候选回答 */
+export interface StageRoundOptionItem {
+  en: string;
+  zh: string;
+}
+
+/** 固定选项剧本的一轮（5 选 1，answer 为正确选项下标） */
+export interface StageRoundItem {
+  npc: StageRoundNpcItem[];
+  options: StageRoundOptionItem[];
+  answer: number;
 }
 
 /** 新增/编辑关卡提交体（编辑时全字段可选） */
@@ -1867,6 +1891,8 @@ export interface StageStoryPayload {
   roles: StageRoleItem[];
   opening: StageLineItem[];
   starterHints: Array<{ en: string; zh: string }>;
+  /** 固定选项剧本（AI 预生成/后台审核后提交） */
+  scriptRounds?: StageRoundItem[];
 }
 
 /** 后台-会话查询 */

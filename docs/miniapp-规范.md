@@ -146,11 +146,13 @@ client-miniapp/
 - 关卡解锁由后端判定（每剧本首关默认解锁、关内顺序解锁）；前端只用 `unlocked` 决定是否可点。
 - 对话页路由参数只有 `id`（= `stage_story.id`）：
   - 进入调 `POST /client/stages/:id/dialogue`（有 active 会话则续聊，`restart=true` 重开一局）；
-  - 发消息 `POST /:id/dialogue/messages`，返回 1~3 条角色回应 + 新候选短句，可能 `ended/cleared`；
-  - 通关 = 聊够 `minTurns` 轮 **且** 模型判定目标达成；达到 `maxTurns` 结束但可重来。
-- **翻译开关不要调 `PATCH /:id/dialogue/translation`**：`wx.request` 不支持 PATCH，
-  而发消息接口的 `showTranslation` 已由服务端持久化（`translationUsed` 粘性，全程关翻译有加成）。
-- 发消息先乐观追加用户气泡；**失败要回滚这条气泡并还原输入**，否则本地记录与服务端历史不一致。
+  - **固定选项玩法（无输入框、游玩时不调用 AI）**：每关 6~12 轮，每轮 NPC 说 1~2 句，
+    前端用 `currentRound.options` 渲染 5 个选项（顺序由服务端按会话打乱），点选调
+    `POST /:id/dialogue/answer { optionId }`；
+  - 选对推进下一轮（返回 `view.messages` 追加玩家回答与下轮 NPC 台词）；最后一轮选对即通关；
+  - 选错原地重选并累计 `wrongCount`，累计 `maxWrong`（3）次判 `status=failed`，需重新开始；
+  - 翻译开关走 `POST /:id/dialogue/translation`（`wx.request` 不支持 PATCH）；服务端按作答时是否开着翻译记 `translationUsed`（关翻译通关有 +50% 加成）。
+- 选项用 `wrongOptionId` 标红错选、`wrongTip` 给出「已错 X/3」提示；结束面板区分通关 / 闯关失败 / 放弃三种文案。
 - 消息只保留 `contentEn` 主文本，中文按 `showTranslation` 显隐；不复述情绪/动作旁白。
 
 ### 注销账号（pages/account-delete/*）

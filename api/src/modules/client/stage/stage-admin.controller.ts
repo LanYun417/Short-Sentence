@@ -18,6 +18,7 @@ import {
   AiGenerateStageStoryDto,
   CreateStageScriptDto,
   CreateStageStoryDto,
+  GenerateMissingStageRoundsDto,
   GenerateScriptCoverDto,
   ReorderStageStoriesDto,
   SetStageScriptStatusDto,
@@ -181,6 +182,19 @@ export class StageAdminController {
     return { __raw: true, data: null, message: '顺序已更新' };
   }
 
+  /** 批量补齐缺失的固定选项剧本（静态路由，必须声明在 stories/:id 之前）。 */
+  @Post('stories/generate-rounds')
+  @RequirePermissions('stage:handle')
+  @OperationLog('情景闯关', '批量生成固定剧本')
+  async generateMissingRounds(@Body() body: GenerateMissingStageRoundsDto) {
+    const result = await this.stages.generateMissingStoryRounds(body.force === true);
+    return {
+      __raw: true,
+      data: result,
+      message: `固定剧本生成完成：成功 ${result.generated.length}，跳过 ${result.skipped.length}，失败 ${result.failed.length}`,
+    };
+  }
+
   /** AI 生成关卡草稿（静态路由）。不落库：返回整套剧情草稿，运营在编辑弹窗审核后再保存。 */
   @Post('stories/ai-generate')
   @RequirePermissions('stage:handle')
@@ -188,6 +202,15 @@ export class StageAdminController {
   async aiGenerateStory(@Body() body: AiGenerateStageStoryDto) {
     const data = await this.stages.generateStoryDraft(body.scriptId);
     return { __raw: true, data, message: '草稿已生成，请审核后保存' };
+  }
+
+  /** 为指定关卡生成/重新生成固定选项剧本（6~12 轮，5 选 1）。 */
+  @Post('stories/:id/generate-rounds')
+  @RequirePermissions('stage:handle')
+  @OperationLog('情景闯关', '生成固定剧本')
+  async generateStoryRounds(@Param() params: IdParamDto) {
+    const result = await this.stages.generateStoryRounds(params.id);
+    return { __raw: true, data: result, message: `已生成 ${result.roundCount} 轮选项剧本` };
   }
 
   /** 编辑关卡（允许换剧本）。 */

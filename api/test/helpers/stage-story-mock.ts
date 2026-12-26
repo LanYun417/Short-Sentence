@@ -7,6 +7,7 @@
  */
 import { vi } from 'vitest';
 import { STAGE_STORIES } from '../../src/modules/client/stage/stage-stories.js';
+import type { StageRound } from '../../src/common/stage/stage-rounds.js';
 
 export interface StageScriptRow {
   id: bigint;
@@ -36,6 +37,8 @@ export interface StageStoryRow {
   roles: unknown;
   opening: unknown;
   starterHints: unknown;
+  /** 固定选项剧本（AI 预生成） */
+  scriptRounds?: unknown;
   sort: number;
   status: number;
   createdAt: Date;
@@ -61,6 +64,19 @@ export function seedScriptRows(): StageScriptRow[] {
   }));
 }
 
+/** 构造一关可用的固定选项剧本（默认 6 轮，每轮 5 选 1，正确答案轮转 0~4）。 */
+export function makeStageRounds(roles: Array<{ nameEn: string }>, count = 6): StageRound[] {
+  const speaker = roles[0]?.nameEn ?? 'Maya';
+  return Array.from({ length: count }, (_, round) => ({
+    npc: [{ speaker, contentEn: `Line ${round + 1} from ${speaker}`, contentZh: `第 ${round + 1} 句台词` }],
+    options: Array.from({ length: 5 }, (_, option) => ({
+      en: `Round ${round + 1} option ${option + 1}`,
+      zh: `第 ${round + 1} 轮选项 ${option + 1}`,
+    })),
+    answer: round % 5,
+  }));
+}
+
 export function seedStoryRows(scripts?: StageScriptRow[]): StageStoryRow[] {
   const list = scripts ?? seedScriptRows();
   const names = seedCategoryNames();
@@ -81,6 +97,7 @@ export function seedStoryRows(scripts?: StageScriptRow[]): StageStoryRow[] {
     roles: item.roles,
     opening: item.opening,
     starterHints: item.starterHints,
+    scriptRounds: makeStageRounds(item.roles),
     sort: index + 1,
     status: 1,
     createdAt: new Date(),

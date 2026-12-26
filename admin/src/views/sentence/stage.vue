@@ -20,8 +20,10 @@ import {
   deleteStageScriptApi,
   deleteStageStoryApi,
   generateMissingStageCoversApi,
+  generateMissingStageStoryRoundsApi,
   regenerateAllStageCoversApi,
   generateStageScriptCoverApi,
+  generateStageStoryRoundsApi,
   getStageOverviewApi,
   getStageScriptsApi,
   getStageSessionDetailApi,
@@ -41,6 +43,7 @@ import type {
   StageAdminItem,
   StageLineItem,
   StageRoleItem,
+  StageRoundItem,
   StageScriptAdminItem,
   StageScriptPayload,
   StageSessionDetail,
@@ -112,6 +115,7 @@ const { loading, list, total, query, search, reset, getList, changePage, changeP
 const SESSION_STATUS_META: Record<string, { label: string; type: 'success' | 'info' | 'warning' | 'danger' }> = {
   active: { label: '进行中', type: 'warning' },
   completed: { label: '已通关', type: 'success' },
+  failed: { label: '闯关失败', type: 'danger' },
   ended: { label: '未达成结束', type: 'info' },
   abandoned: { label: '已放弃', type: 'info' },
 };
@@ -402,6 +406,7 @@ interface StoryForm {
   roles: StageRoleItem[];
   opening: StageLineItem[];
   starterHints: Array<{ en: string; zh: string }>;
+  scriptRounds: StageRoundItem[];
 }
 
 const storyDialogVisible = ref(false);
@@ -423,9 +428,19 @@ const emptyForm = (): StoryForm => ({
   roles: [{ nameEn: '', name: '', persona: '', emoji: '🧑' }],
   opening: [],
   starterHints: [{ en: '', zh: '' }],
+  scriptRounds: [],
 });
 
 const storyForm = ref<StoryForm>(emptyForm());
+
+/** 深拷贝固定剧本（避免弹窗里修改直接污染表格数据）。 */
+function cloneRounds(rounds: StageRoundItem[]): StageRoundItem[] {
+  return rounds.map((round) => ({
+    npc: round.npc.map((line) => ({ ...line })),
+    options: round.options.map((option) => ({ ...option })),
+    answer: round.answer,
+  }));
+}
 
 async function openStoryDialog(row?: StageStoryAdminItem): Promise<void> {
   if (scripts.value.length === 0) await loadScripts();
@@ -446,6 +461,7 @@ async function openStoryDialog(row?: StageStoryAdminItem): Promise<void> {
         roles: row.roles.map((role) => ({ ...role })),
         opening: row.opening.map((line) => ({ ...line })),
         starterHints: row.starterHints.map((hint) => ({ ...hint })),
+        scriptRounds: cloneRounds(row.scriptRounds ?? []),
       }
     : emptyForm();
   storyDialogVisible.value = true;
@@ -506,6 +522,7 @@ async function saveStory(): Promise<void> {
     starterHints: form.starterHints
       .filter((hint) => hint.en.trim())
       .map((hint) => ({ en: hint.en.trim(), zh: hint.zh.trim() })),
+    ...(form.scriptRounds.length > 0 ? { scriptRounds: form.scriptRounds } : {}),
   };
   storySaving.value = true;
   try {
@@ -609,11 +626,61 @@ async function handleAiGenerate(): Promise<void> {
       roles: draft.roles.map((role) => ({ ...role })),
       opening: draft.opening.map((line) => ({ ...line })),
       starterHints: draft.starterHints.map((hint) => ({ ...hint })),
+      scriptRounds: cloneRounds(draft.scriptRounds ?? []),
     };
     storyDialogVisible.value = true;
     ElMessage.success(`AI 已生成草稿「${draft.title}」，审核后点保存入库`);
   } finally {
     aiGenerating.value = false;
+  }
+}
+
+/** 单关生成/重新生成固定选项剧本。 */
+const storyRoundGenerating = ref<number | null>(null);
+async function generateStoryRounds(row: StageStoryAdminItem): Promise<void> {
+  const overwrite = row.roundCount > 0;
+  try {
+    await ElMessageBox.confirm(
+      overwrite
+        ? `确定重新生成《${row.title}》的固定选项剧本吗？当前 ${row.roundCount} 轮将被覆盖（已生成的历史会话不受影响）。`
+        : `为《${row.title}》生成固定选项剧本（6~12 轮，每轮 5 选 1）？生成期间会调用 AI，请稍候。`,
+      overwrite ? '重新生成选项剧本' : 'AI 生成选项剧本',
+      { type: 'warning', confirmButtonText: '生成', cancelButtonText: '取消' },
+    );
+  } catch {
+    return;
+  }
+  storyRoundGenerating.value = row.id;
+  try {
+    const result = await generateStageStoryRoundsApi(row.id);
+    ElMessage.success(`已生成 ${result.roundCount} 轮固定选项剧本`);
+    await Promise.all([loadStories(), loadOverview()]);
+  } finally {
+    storyRoundGenerating.value = null;
+  }
+}
+
+/** 批量补齐所有缺失固定选项剧本的关卡。 */
+const batchRoundsGenerating = ref(false);
+async function generateMissingStoryRounds(): Promise<void> {
+  try {
+    await ElMessageBox.confirm(
+      '将为所有尚未生成固定选项剧本的关卡逐关调用 AI 生成（6~12 轮，每轮 5 选 1），耗时可能较长。确定继续？',
+      '批量生成选项剧本',
+      { type: 'warning', confirmButtonText: '开始生成', cancelButtonText: '取消' },
+    );
+  } catch {
+    return;
+  }
+  batchRoundsGenerating.value = true;
+  try {
+    const result = await generateMissingStageStoryRoundsApi(false);
+    ElMessage.success(
+      `完成：成功 ${result.generated.length}，跳过 ${result.skipped.length}，失败 ${result.failed.length}`,
+    );
+    await Promise.all([loadStories(), loadOverview()]);
+  } finally {
+    batchRoundsGenerating.value = false;
   }
 }
 
@@ -882,6 +949,13 @@ onMounted(() => {
             <span class="text-[15px] font-semibold text-ink">关卡列表（共 {{ stories.length }} 关，停用的灰显）</span>
             <div class="flex gap-2">
               <el-button :loading="storiesLoading" @click="loadStories">刷新</el-button>
+              <el-button
+                v-permission="'stage:handle'"
+                :loading="batchRoundsGenerating"
+                @click="generateMissingStoryRounds"
+              >
+                补齐选项剧本
+              </el-button>
               <el-button v-permission="'stage:handle'" @click="openAiDialog">AI 生成关卡</el-button>
               <el-button v-permission="'stage:handle'" type="primary" @click="openStoryDialog()">新增关卡</el-button>
             </div>
@@ -904,6 +978,12 @@ onMounted(() => {
             <el-table-column label="轮数" width="90" align="center">
               <template #default="{ row }">{{ row.minTurns }}~{{ row.maxTurns }}</template>
             </el-table-column>
+            <el-table-column label="选项剧本" width="95" align="center">
+              <template #default="{ row }">
+                <el-tag v-if="row.roundCount > 0" type="success" size="small">{{ row.roundCount }} 轮</el-tag>
+                <el-tag v-else type="warning" size="small">未生成</el-tag>
+              </template>
+            </el-table-column>
             <el-table-column label="奖励XP" width="80" align="center" prop="rewardXp" />
             <el-table-column label="参与/会话/通关" width="120" align="center">
               <template #default="{ row }"
@@ -917,10 +997,19 @@ onMounted(() => {
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="240" fixed="right">
+            <el-table-column label="操作" width="330" fixed="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="moveStory(row as StageStoryAdminItem, -1)">上移</el-button>
                 <el-button link type="primary" @click="moveStory(row as StageStoryAdminItem, 1)">下移</el-button>
+                <el-button
+                  v-permission="'stage:handle'"
+                  link
+                  type="primary"
+                  :loading="storyRoundGenerating === row.id"
+                  @click="generateStoryRounds(row as StageStoryAdminItem)"
+                >
+                  {{ row.roundCount > 0 ? '重生成选项' : '生成选项' }}
+                </el-button>
                 <el-button
                   v-permission="'stage:handle'"
                   link
@@ -1129,6 +1218,54 @@ onMounted(() => {
             <el-button v-if="storyForm.starterHints.length < 8" link type="primary" @click="addHint"
               >+ 添加一条</el-button
             >
+          </div>
+        </el-form-item>
+
+        <el-form-item label="选项剧本">
+          <div class="w-full">
+            <div class="mb-2 flex items-center gap-2 text-xs text-gray-500">
+              <span v-if="storyForm.scriptRounds.length > 0">
+                共 {{ storyForm.scriptRounds.length }} 轮（每轮 5 选 1，绿色为正确选项；保存后生效）
+              </span>
+              <span v-else class="text-amber-600">尚未生成固定选项剧本，保存后可在列表点「生成选项」</span>
+            </div>
+            <el-scrollbar v-if="storyForm.scriptRounds.length > 0" max-height="16rem">
+              <div class="space-y-2 pr-1">
+                <div
+                  v-for="(round, rIndex) in storyForm.scriptRounds"
+                  :key="rIndex"
+                  class="rounded-lg border border-gray-200 p-2 text-xs dark:border-gray-700"
+                >
+                  <p class="mb-1 font-medium text-gray-600 dark:text-gray-300">第 {{ rIndex + 1 }} 轮</p>
+                  <p
+                    v-for="(line, lIndex) in round.npc"
+                    :key="lIndex"
+                    class="mb-1 leading-relaxed text-gray-500 dark:text-gray-400"
+                  >
+                    <span class="font-medium">{{ line.speaker }}：</span>{{ line.contentEn }}
+                    <span class="text-gray-400">（{{ line.contentZh }}）</span>
+                  </p>
+                  <div class="mt-1 grid gap-1">
+                    <div
+                      v-for="(option, oIndex) in round.options"
+                      :key="oIndex"
+                      class="flex items-start gap-1.5 rounded px-1.5 py-0.5"
+                      :class="
+                        oIndex === round.answer
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                          : 'text-gray-600 dark:text-gray-400'
+                      "
+                    >
+                      <span class="shrink-0 font-semibold">{{ String.fromCharCode(65 + oIndex) }}.</span>
+                      <span
+                        >{{ option.en }}<span class="ml-1 text-gray-400">（{{ option.zh }}）</span></span
+                      >
+                      <span v-if="oIndex === round.answer" class="ml-auto shrink-0 text-[11px]">正确</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </el-scrollbar>
           </div>
         </el-form-item>
       </el-form>

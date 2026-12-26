@@ -1,16 +1,16 @@
 <view class="dialogue">
-  <!-- 关卡头：目标 / 轮数 / 翻译 / 结束 -->
+  <!-- 关卡头：目标 / 轮数 / 容错 / 翻译 -->
   <view class="bar">
     <view class="bar-goal">
       <text class="bar-label">目标</text>
       <text class="bar-text ellipsis">{{goal}}</text>
     </view>
     <view class="bar-side">
-      <view class="turn mono">{{turnCount}}/{{minTurns}}</view>
+      <view class="turn mono">{{ended ? '共 ' + totalRounds + ' 轮' : (turnCount + 1) + '/' + totalRounds}}</view>
+      <view class="wrong-chip {{wrongCount >= maxWrong ? 'wrong-chip-danger' : ''}}">容错 {{wrongCount}}/{{maxWrong}}</view>
       <view class="tr-toggle {{showTranslation ? 'tr-on' : ''}}" bindtap="onToggleTranslation">
         {{showTranslation ? '译' : 'A'}}
       </view>
-      <view wx:if="{{!ended}}" class="end" bindtap="onEnd">结束</view>
     </view>
   </view>
 
@@ -43,15 +43,6 @@
         </view>
       </view>
 
-      <view wx:if="{{sending}}" class="msg">
-        <view class="msg-avatar">💬</view>
-        <view class="msg-body">
-          <view class="bubble bubble-typing">
-            <text class="typing">正在回应…</text>
-          </view>
-        </view>
-      </view>
-
       <view class="chat-pad"></view>
     </scroll-view>
 
@@ -59,7 +50,7 @@
     <view wx:if="{{ended}}" class="panel">
       <scroll-view class="panel-scroll" scroll-y>
         <view class="panel-head">
-          <text class="panel-title">{{cleared ? '通关成功' : '本局结束'}}</text>
+          <text class="panel-title">{{cleared ? '通关成功' : failed ? '闯关失败' : '本局结束'}}</text>
           <text wx:if="{{claimTip}}" class="panel-xp">{{claimTip}}</text>
         </view>
         <text wx:if="{{summary}}" class="panel-summary">{{summary}}</text>
@@ -74,7 +65,7 @@
           <text wx:for="{{improvements}}" wx:key="*this" class="panel-item">· {{item}}</text>
         </view>
 
-        <text wx:if="{{!cleared}}" class="panel-hint">再聊几轮就能达成目标，试试换个说法。</text>
+        <text wx:if="{{failed}}" class="panel-hint">累计答错 {{maxWrong}} 次，重新开始再来一次吧。</text>
       </scroll-view>
 
       <button
@@ -82,37 +73,35 @@
         class="btn btn-primary btn-block panel-btn {{claimed ? 'btn-disabled' : ''}}"
         bindtap="onClaim"
       >{{claimed ? '已领取奖励' : '领取通关奖励'}}</button>
-      <button class="btn btn-ghost btn-block mt-16" bindtap="onRestart">再来一局</button>
+      <button class="btn btn-ghost btn-block mt-16" bindtap="onRestart">{{cleared ? '再挑战一次' : '重新开始'}}</button>
       <button class="btn btn-ghost btn-block mt-16" bindtap="onBack">返回</button>
     </view>
 
-    <!-- 进行中：候选短句 + 输入 -->
+    <!-- 进行中：固定 5 选 1 选项 -->
     <block wx:else>
-      <scroll-view wx:if="{{hints.length > 0}}" class="hints" scroll-x>
-        <view
-          wx:for="{{hints}}"
-          wx:key="en"
-          class="hint"
-          hover-class="hint-hover"
-          data-en="{{item.en}}"
-          bindtap="onPickHint"
-        >
-          <text class="hint-en">{{item.en}}</text>
-          <text wx:if="{{showTranslation && item.zh}}" class="hint-zh">{{item.zh}}</text>
+      <view class="options-panel">
+        <view wx:if="{{wrongTip}}" class="wrong-tip">{{wrongTip}}</view>
+        <text class="options-title">选出最合适的回答</text>
+        <scroll-view class="options-scroll" scroll-y>
+          <view
+            wx:for="{{options}}"
+            wx:key="id"
+            class="option {{wrongOptionId === item.id ? 'option-wrong' : ''}}"
+            hover-class="option-hover"
+            data-id="{{item.id}}"
+            bindtap="onPickOption"
+          >
+            <view class="option-label {{wrongOptionId === item.id ? 'option-label-wrong' : ''}}">{{item.label}}</view>
+            <view class="option-body">
+              <text class="option-en">{{item.en}}</text>
+              <text wx:if="{{showTranslation && item.zh}}" class="option-zh">{{item.zh}}</text>
+            </view>
+          </view>
+        </scroll-view>
+        <view class="options-foot">
+          <text class="options-hint">选错可重选，累计错 {{maxWrong}} 次本关失败</text>
+          <text class="options-giveup" bindtap="onEnd">放弃本关</text>
         </view>
-      </scroll-view>
-
-      <view class="composer">
-        <input
-          class="composer-input"
-          value="{{input}}"
-          placeholder="用英语说一句"
-          placeholder-class="composer-ph"
-          confirm-type="send"
-          bindinput="onInput"
-          bindconfirm="onSend"
-        />
-        <view class="composer-send {{sending ? 'composer-send-off' : ''}}" bindtap="onSend">发送</view>
       </view>
     </block>
   </block>
