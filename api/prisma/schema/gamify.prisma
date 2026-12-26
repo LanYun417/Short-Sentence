@@ -29,6 +29,29 @@ model ClientXpLog {
   @@map("client_xp_log")
 }
 
+/// 可消费积分账本（一行 = 一次获得或消费；event_key 唯一即幂等保证）。
+/// 与只增不减的 client_xp_log 刻意分开：XP 管等级/成就，积分专用于兑换漏签句签，
+/// 允许消费扣减，但仅限单一用途，避免把成长体系变成会「失去」的焦虑源。
+model ClientPointLog {
+  /// 主键
+  id        BigInt   @id @default(autoincrement()) @db.BigInt
+  /// 幂等键（answer:{recordId} / redeem:{userId}:{cardId} / manual:{userId}:{timestamp}）
+  eventKey  String   @unique @map("event_key") @db.VarChar(160)
+  /// 用户 id
+  userId    BigInt   @map("user_id") @db.BigInt
+  /// 事件类型：answer_correct_first / answer_correct_review / redeem / manual
+  eventType String   @map("event_type") @db.VarChar(32)
+  /// 变动值（正 = 获得，负 = 消费）
+  amount    Int      @db.Int
+  /// 备注（中文说明，后台可查）
+  remark    String   @default("") @db.VarChar(200)
+  /// 发生时间
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("client_point_log")
+}
+
 /// 成就定义（由种子写入；code 为稳定业务键，勿随意改动）
 model Achievement {
   /// 成就编码（如 streak_7 / collector_50 / night_owl）

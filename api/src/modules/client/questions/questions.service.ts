@@ -20,6 +20,7 @@ import { buildPageResult, parsePagination, readNumber } from '../../../common/ut
 import type { PageResult } from '../../../common/types.js';
 import { CheckinService } from '../checkin/checkin.service.js';
 import { GamifyService, XP_RULES } from '../gamify/gamify.service.js';
+import { PointsService } from '../../../common/points/points.service.js';
 import { StageService } from '../stage/stage.service.js';
 import { AnswerBossDto, AnswerSentenceDto, type AnswerMode } from './dto.js';
 
@@ -300,6 +301,8 @@ export interface AnswerResult {
   todayGoal: number;
   /** 本次作答获得的经验（重复作答 / 幂等命中为 0） */
   xpEarned: number;
+  /** 本次作答获得的可消费积分（仅答对得分，受每日上限约束） */
+  pointsEarned: number;
   /** 本次作答恰好完成每日目标的额外奖励经验（未触发为 0） */
   goalBonus: number;
   /** 本次新解锁的成就（客户端可直接弹提示） */
@@ -496,6 +499,8 @@ export class QuestionsService {
     private readonly checkinService: CheckinService,
     private readonly gamify: GamifyService,
     private readonly stage: StageService,
+    // 可选以兼容既有单测直接 new QuestionsService(5 参)；生产 DI 由全局 CommonModule 注入
+    private readonly points?: PointsService,
   ) {}
 
   /**
@@ -944,6 +949,7 @@ export class QuestionsService {
         todayDone: repeatedToday?.doneCount ?? 0,
         todayGoal: config.sentence.dailyGoal,
         xpEarned: 0,
+        pointsEarned: 0,
         goalBonus: 0,
         newAchievements: [],
         repeated: true,
@@ -1007,6 +1013,17 @@ export class QuestionsService {
       this.isFavorited(userId, sentence.id),
     ]);
 
+    // 可消费积分：与 XP 独立账本、独立每日上限；仅答对得分，异常旁路不影响答题
+    const pointsEarned = this.points
+      ? await this.points.awardForAnswer({
+          userId,
+          recordId: Number(record.id),
+          mode: dto.mode ?? 'input',
+          isCorrect,
+          isReview: last !== null,
+        })
+      : 0;
+
     // 完成每日目标额外奖励（按日期幂等，一天一次）
     let goalBonus = 0;
     if (today?.completed) {
@@ -1036,6 +1053,7 @@ export class QuestionsService {
       todayDone: today?.doneCount ?? 0,
       todayGoal: config.sentence.dailyGoal,
       xpEarned: xpAwarded ? XP_RULES[eventType] : 0,
+      pointsEarned,
       goalBonus,
       newAchievements,
     };

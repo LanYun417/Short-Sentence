@@ -1171,6 +1171,8 @@ export interface ClientUserItem {
   streak: number;
   /** 专属每日 AI 额度：null = 跟随全局；0 = 禁用该用户的 AI 调用 */
   dailyAiQuota: number | null;
+  /** 可消费积分余额（答题获得，用于兑换漏签句签） */
+  pointsBalance: number;
 }
 
 /** 客户端用户最近答题 */

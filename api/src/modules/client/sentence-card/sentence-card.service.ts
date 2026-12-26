@@ -19,6 +19,8 @@ import { TextChatProvider } from '../../../common/ai/text-chat.provider.js';
 import { withRetry } from '../../../common/ai/concurrency.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { IMAGE_2D_HARD_STYLE } from '../../../common/ai/image-style.js';
+import { PointsService } from '../../../common/points/points.service.js';
+import { POINTS_EVENT_LABELS, redeemPrice } from '../../../common/points/points.rules.js';
 
 /** 句签生图画风（唯美治愈系，区别于题库的两人对话卡通），末尾统一拼 2D 硬约束。 */
 export const SENTENCE_CARD_STYLE_SUFFIX =
@@ -50,6 +52,33 @@ export interface MissingSentenceCards {
   total: number;
   /** 最近的未拥有句签（按业务日期倒序，容量见 MISSING_CARD_LIMIT） */
   list: SentenceCardView[];
+  /** 当前积分余额（供「未拥有」弹窗直接展示兑换能力） */
+  pointsBalance: number;
+  /** 下一张漏签句签的兑换价（含递增） */
+  nextRedeemPrice: number;
+  /** 可用积分兑换的句签 id（历史达标日 × 当天句签就绪 − 已拥有） */
+  redeemableIds: number[];
+}
+
+/** 可用积分兑换的漏签句签（历史达标日 × 当天句签就绪 − 已拥有）。 */
+export interface RedeemableCards {
+  /** 当前积分余额 */
+  balance: number;
+  /** 下一张漏签句签的兑换价（含递增） */
+  price: number;
+  /** 可兑换总数（可能大于 list.length） */
+  total: number;
+  /** 最近一批可兑换句签 */
+  list: SentenceCardView[];
+}
+
+/** 兑换结果。 */
+export interface RedeemCardResult {
+  view: SentenceCardView;
+  /** 本次扣除的积分 */
+  price: number;
+  /** 兑换后的余额 */
+  balance: number;
 }
 
 @Injectable()
@@ -61,6 +90,7 @@ export class SentenceCardService {
     private readonly themeGen: TextChatProvider,
     private readonly imageGen: ImageGenApiProvider,
     private readonly fileService: FileService,
+    private readonly points: PointsService,
   ) {}
 
   /**
@@ -265,6 +295,127 @@ export class SentenceCardService {
   }
 
   /**
+   * 查用户「漏签」集合（历史达标日 × 当天句签已就绪 − 已拥有）。
+   * 后台批量补发与用户积分兑换共用同一判据，避免两处口径漂移。
+   */
+  private async findMissedCards(userId: number) {
+    const uid = BigInt(userId);
+    const checkins = await this.prisma.userCheckin.findMany({
+      where: { userId: uid },
+      select: { checkinDate: true, doneCount: true, goalCount: true },
+    });
+    const qualifiedDates = checkins
+      .filter((row) => row.goalCount > 0 && row.doneCount >= row.goalCount)
+      .map((row) => row.checkinDate);
+    if (qualifiedDates.length === 0) {
+      return [];
+    }
+    const cards = await this.prisma.dailySentenceCard.findMany({
+      where: { bizDate: { in: qualifiedDates }, status: 'ready' },
+      orderBy: { bizDate: 'desc' },
+    });
+    if (cards.length === 0) {
+      return [];
+    }
+    const owned = await this.prisma.userSentenceCard.findMany({
+      where: { userId: uid, sentenceCardId: { in: cards.map((card) => card.id) } },
+      select: { sentenceCardId: true },
+    });
+    const ownedIds = new Set(owned.map((row) => String(row.sentenceCardId)));
+    return cards.filter((card) => !ownedIds.has(String(card.id)));
+  }
+
+  /** 积分可兑换的漏签句签列表（含当前余额与下一张价格）。 */
+  async listRedeemable(userId: number): Promise<RedeemableCards> {
+    const [summary, missed] = await Promise.all([this.points.summary(userId), this.findMissedCards(userId)]);
+    const batch = missed.slice(0, MISSING_CARD_LIMIT);
+    const ids = [...new Set(batch.map((card) => Number(card.imageFileId)).filter((id) => id > 0))];
+    const urlMap = await this.fileService.findUrlsByIds(ids);
+    return {
+      balance: summary.balance,
+      price: summary.nextRedeemPrice,
+      total: missed.length,
+      list: batch.map((card) => this.toView(card, null, urlMap.get(Number(card.imageFileId)) ?? null)),
+    };
+  }
+
+  /**
+   * 用积分兑换一张漏签句签。
+   *
+   * 校验：卡片必须在用户的「历史达标日 × 当日句签就绪 − 已拥有」范围内，
+   * 不接受任意挑选未拥有的卡片（防绕过达标条件）；价格随累计兑换次数递增。
+   * 事务内先占位 eventKey（唯一即幂等），再 CAS 扣余额，最后发卡；任一失败全回滚。
+   */
+  async redeemMissed(userId: number, cardId: number): Promise<RedeemCardResult> {
+    const uid = BigInt(userId);
+    const cid = BigInt(cardId);
+    const missed = await this.findMissedCards(userId);
+    const card = missed.find((row) => row.id === cid);
+    if (!card) {
+      throw AppException.badRequest('这张句签不在可兑换范围（需当日完成学习目标且句签已就绪）');
+    }
+
+    const eventKey = `redeem:${userId}:${cardId}`;
+    const result = await this.prisma.$transaction(async (tx) => {
+      // 幂等占位：并发重复请求只有一个能插入成功
+      const created = await tx.clientPointLog.createMany({
+        data: [
+          {
+            eventKey,
+            userId: uid,
+            eventType: 'redeem',
+            amount: 0,
+            remark: POINTS_EVENT_LABELS.redeem ?? '',
+          },
+        ],
+        skipDuplicates: true,
+      });
+      if (created.count === 0) {
+        throw AppException.badRequest('这张句签已兑换过');
+      }
+
+      const redeemedCount = await tx.clientPointLog.count({
+        where: { userId: uid, eventType: 'redeem', amount: { lt: 0 } },
+      });
+      const price = redeemPrice(redeemedCount);
+      const user = await tx.clientUser.findUnique({
+        where: { id: uid },
+        select: { pointsBalance: true },
+      });
+      const balance = user?.pointsBalance ?? 0;
+      if (balance < price) {
+        throw AppException.badRequest(`积分不足，本次需要 ${price} 分，当前 ${balance} 分`);
+      }
+
+      // CAS 原子扣减：并发下不可能把余额扣成负数
+      const updated = await tx.clientUser.updateMany({
+        where: { id: uid, pointsBalance: { gte: price } },
+        data: { pointsBalance: { decrement: price } },
+      });
+      if (updated.count === 0) {
+        throw AppException.badRequest('积分余额已变化，请重试');
+      }
+      await tx.clientPointLog.update({
+        where: { eventKey },
+        data: { amount: -price },
+      });
+      await tx.userSentenceCard.createMany({
+        data: [{ userId: uid, sentenceCardId: cid }],
+        skipDuplicates: true,
+      });
+      return { price, balance: balance - price };
+    });
+
+    const imageUrl = await this.imageUrlOf(card.imageFileId);
+    this.logger.log(`[SentenceCard] 用户 ${userId} 用 ${result.price} 积分兑换句签 #${cardId}（${card.bizDate}）`);
+    return {
+      view: this.toView(card, new Date(), imageUrl),
+      price: result.price,
+      balance: result.balance,
+    };
+  }
+
+  /**
    * 运营后台「解锁」指定句签（幂等）。
    *
    * 与 claimToday 同一条写入链路：userId + sentenceCardId 唯一键兜底并发，
@@ -325,13 +476,15 @@ export class SentenceCardService {
       status: 'ready',
       ...(ownedIds.length > 0 ? { id: { notIn: ownedIds } } : {}),
     };
-    const [total, rows] = await Promise.all([
+    const [total, rows, summary, missed] = await Promise.all([
       this.prisma.dailySentenceCard.count({ where }),
       this.prisma.dailySentenceCard.findMany({
         where,
         orderBy: { bizDate: 'desc' },
         take: MISSING_CARD_LIMIT,
       }),
+      this.points.summary(userId),
+      this.findMissedCards(userId),
     ]);
     // 批量取图片 URL（与 listMine 同一套路；走缓存，避免每次进「我的句签」都查库）
     const ids = [...new Set(rows.map((row) => Number(row.imageFileId)).filter((id) => id > 0))];
@@ -339,6 +492,9 @@ export class SentenceCardService {
     return {
       total,
       list: rows.map((row) => this.toView(row, null, urlMap.get(Number(row.imageFileId)) ?? null)),
+      pointsBalance: summary.balance,
+      nextRedeemPrice: summary.nextRedeemPrice,
+      redeemableIds: missed.map((card) => Number(card.id)),
     };
   }
 

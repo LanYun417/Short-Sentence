@@ -613,6 +613,14 @@ async function onSubmitReport(): Promise<void> {
                 <UIcon name="i-lucide-zap" class="h-3.5 w-3.5" />
                 +{{ totalXp }} XP
               </span>
+              <span
+                v-if="(result?.pointsEarned ?? 0) > 0"
+                data-testid="points-earned"
+                class="inline-flex items-center gap-0.5 rounded-full bg-sky-400/15 px-2 py-0.5 text-xs font-bold tabular-nums text-sky-600 ring-1 ring-sky-400/30 dark:bg-sky-400/10 dark:text-sky-300"
+              >
+                <UIcon name="i-lucide-coins" class="h-3.5 w-3.5" />
+                +{{ result?.pointsEarned }} 积分
+              </span>
               <UButton
                 variant="ghost"
                 class="transition-transform duration-200"

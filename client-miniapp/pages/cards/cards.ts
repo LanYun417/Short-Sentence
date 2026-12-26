@@ -4,7 +4,7 @@
  * 规则：完成当日目标（todayDone >= todayGoal）且当日句签已就绪，才能领取；
  * 未达成时 claim 返回 null，这里给出引导而不是报错。
  */
-import { claimTodayCard, fetchMissingCards, fetchMyCards } from '../../services/cards';
+import { claimTodayCard, fetchMissingCards, fetchMyCards, redeemCardApi } from '../../services/cards';
 import type { SentenceCard } from '../../services/types';
 import { isLoggedIn, sessionReady } from '../../utils/auth';
 import { showError, toast, toastSuccess } from '../../utils/feedback';
@@ -23,6 +23,8 @@ interface CardView {
   blessing: string;
   imageUrl: string;
   owned: boolean;
+  /** 是否可用积分兑换（历史达标日 × 当天句签就绪 − 已拥有） */
+  redeemable: boolean;
 }
 
 interface CardsData {
@@ -31,6 +33,9 @@ interface CardsData {
   mine: CardView[];
   missing: CardView[];
   missingTotal: number;
+  pointsBalance: number;
+  nextRedeemPrice: number;
+  redeemingId: number | null;
   loading: boolean;
   claiming: boolean;
   detail: CardView | null;
@@ -41,10 +46,11 @@ interface CardsData {
 interface CardsCustom {
   refresh(): Promise<void>;
   todayKey(): string;
-  toView(card: SentenceCard, owned: boolean): CardView;
+  toView(card: SentenceCard, owned: boolean, redeemable?: boolean): CardView;
   onSwitchTab(event: WechatMiniprogram.TouchEvent): void;
   onClaim(): Promise<void>;
   onOpenCard(event: WechatMiniprogram.TouchEvent): void;
+  onRedeem(event: WechatMiniprogram.TouchEvent): Promise<void>;
   onFlipCard(): void;
   onCloseDetail(): void;
   onTapSheet(): void;
@@ -58,6 +64,9 @@ Page<CardsData, CardsCustom>({
     mine: [],
     missing: [],
     missingTotal: 0,
+    pointsBalance: 0,
+    nextRedeemPrice: 60,
+    redeemingId: null,
     loading: true,
     claiming: false,
     detail: null,
@@ -86,13 +95,22 @@ Page<CardsData, CardsCustom>({
     try {
       const [mine, missing] = await Promise.all([
         fetchMyCards().catch(() => []),
-        fetchMissingCards().catch(() => ({ total: 0, list: [] })),
+        fetchMissingCards().catch(() => ({
+          total: 0,
+          list: [],
+          pointsBalance: 0,
+          nextRedeemPrice: 60,
+          redeemableIds: [],
+        })),
       ]);
       const mineViews = mine.map((card) => this.toView(card, true));
+      const redeemable = new Set(missing.redeemableIds ?? []);
       this.setData({
         mine: mineViews,
-        missing: missing.list.map((card) => this.toView(card, false)),
+        missing: missing.list.map((card) => this.toView(card, false, redeemable.has(card.id))),
         missingTotal: missing.total,
+        pointsBalance: missing.pointsBalance ?? 0,
+        nextRedeemPrice: missing.nextRedeemPrice ?? 60,
         today: mineViews.length > 0 && mineViews[0].bizDate === this.todayKey() ? mineViews[0] : null,
         loading: false,
       });
@@ -111,7 +129,7 @@ Page<CardsData, CardsCustom>({
   },
 
   /** 转视图模型。 */
-  toView(card: SentenceCard, owned: boolean): CardView {
+  toView(card: SentenceCard, owned: boolean, redeemable = false): CardView {
     return {
       id: card.id,
       bizDate: card.bizDate,
@@ -122,6 +140,7 @@ Page<CardsData, CardsCustom>({
       blessing: card.blessing || '每天一句，慢慢就记住了。',
       imageUrl: absoluteUrl(card.imageUrl),
       owned,
+      redeemable,
     };
   },
 
@@ -173,6 +192,27 @@ Page<CardsData, CardsCustom>({
     const card = list[index];
     if (card) {
       this.setData({ detail: card, cardBackShown: false });
+    }
+  },
+
+  /** 用积分兑换一张漏签句签。 */
+  async onRedeem(event: WechatMiniprogram.TouchEvent) {
+    if (this.data.redeemingId !== null) {
+      return;
+    }
+    const id = Number(event.currentTarget.dataset.id as string);
+    if (!id) {
+      return;
+    }
+    this.setData({ redeemingId: id });
+    try {
+      const result = await redeemCardApi(id);
+      toastSuccess(`已兑换，剩余 ${result.balance} 积分`);
+      this.setData({ detail: null, redeemingId: null });
+      await this.refresh();
+    } catch (error) {
+      this.setData({ redeemingId: null });
+      showError(error);
     }
   },
 

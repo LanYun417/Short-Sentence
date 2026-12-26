@@ -168,6 +168,12 @@ const missingCards = ref<SentenceCard[]>([]);
 const missingTotal = ref(0);
 const missingLoading = ref(false);
 const missingError = ref('');
+/** 积分余额与下一张兑换价（与 missing 接口同源）。 */
+const pointsBalance = ref(0);
+const nextRedeemPrice = ref(60);
+const redeemableIds = ref<number[]>([]);
+const redeemingId = ref<number | null>(null);
+const redeemNotice = ref('');
 
 /**
  * 打开「未拥有」弹窗并拉取。
@@ -184,10 +190,34 @@ async function openMissing(): Promise<void> {
     const data = await apiFetch<MissingSentenceCards>('/client/sentence-card/missing');
     missingCards.value = data.list;
     missingTotal.value = data.total;
+    pointsBalance.value = data.pointsBalance ?? 0;
+    nextRedeemPrice.value = data.nextRedeemPrice ?? 60;
+    redeemableIds.value = data.redeemableIds ?? [];
   } catch (error) {
     missingError.value = error instanceof Error ? error.message : '加载失败，请稍后重试';
   } finally {
     missingLoading.value = false;
+  }
+}
+
+/** 用积分兑换一张漏签句签（服务端校验达标日、价格与余额）。 */
+async function redeemCard(card: SentenceCard): Promise<void> {
+  if (redeemingId.value !== null) {
+    return;
+  }
+  redeemingId.value = card.id;
+  redeemNotice.value = '';
+  try {
+    const data = await apiFetch<{ price: number; balance: number }>('/client/sentence-card/redeem', {
+      method: 'POST',
+      body: { cardId: card.id },
+    });
+    redeemNotice.value = `已用 ${data.price} 分兑换「${card.titleZh}」，剩余 ${data.balance} 分`;
+    await openMissing();
+  } catch (error) {
+    redeemNotice.value = error instanceof Error ? error.message : '兑换失败，请稍后重试';
+  } finally {
+    redeemingId.value = null;
   }
 }
 
@@ -198,7 +228,7 @@ const missingDescription = computed(() => {
   }
   const shown = missingCards.value.length;
   const partial = shown < missingTotal.value ? `，此处显示最近 ${shown} 张` : '';
-  return `共 ${missingTotal.value} 张未获得${partial}；漏掉的日期可联系运营补发。`;
+  return `共 ${missingTotal.value} 张未获得${partial}；答题挣积分可兑换漏签句签。`;
 });
 
 /* ------------------------------ 句签背景图 ------------------------------ */
@@ -874,9 +904,20 @@ async function onExportData(): Promise<void> {
           <div
             class="mt-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-slate-800/80 md:p-6"
           >
-            <!-- 头部：数量 + 「查看未拥有」 -->
-            <div class="mb-3 flex items-center justify-between gap-2">
-              <p class="text-sm text-slate-400">共 {{ sentenceCards.length }} 张</p>
+            <!-- 头部：数量 + 积分余额 + 「查看未拥有」 -->
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <p class="text-sm text-slate-400">共 {{ sentenceCards.length }} 张</p>
+                <button
+                  type="button"
+                  class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 ring-1 ring-amber-200/70 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20"
+                  title="答题获得积分，可兑换漏签句签；点击查看明细"
+                  @click="openMissing"
+                >
+                  <UIcon name="i-lucide-coins" class="h-3.5 w-3.5" />
+                  {{ pointsBalance }} 积分
+                </button>
+              </div>
               <button
                 type="button"
                 class="inline-flex cursor-pointer items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:text-sky-600 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-sky-300"
@@ -999,6 +1040,22 @@ async function onExportData(): Promise<void> {
       :ui="{ content: 'max-w-xl' }"
     >
       <template #body>
+        <!-- 积分与兑换规则说明 -->
+        <div
+          class="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300"
+        >
+          <UIcon name="i-lucide-coins" class="h-4 w-4 shrink-0" />
+          <span
+            >当前 <b class="tabular-nums">{{ pointsBalance }}</b> 积分 · 下一张漏签句签需
+            <b class="tabular-nums">{{ nextRedeemPrice }}</b> 分（每兑换一张 +20 分）</span
+          >
+        </div>
+        <p
+          v-if="redeemNotice"
+          class="mb-3 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"
+        >
+          {{ redeemNotice }}
+        </p>
         <div v-if="missingLoading" class="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
           <UIcon name="i-lucide-loader-circle" class="h-4 w-4 animate-spin" />
           加载中…
@@ -1031,6 +1088,17 @@ async function onExportData(): Promise<void> {
             <div class="p-3">
               <p class="truncate text-sm font-medium text-slate-800 dark:text-slate-100">{{ item.titleZh }}</p>
               <p class="truncate text-xs text-slate-400">{{ item.bizDate }}</p>
+              <button
+                v-if="redeemableIds.includes(item.id)"
+                type="button"
+                :disabled="redeemingId !== null || pointsBalance < nextRedeemPrice"
+                class="mt-2 inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg bg-amber-500 px-2 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 dark:disabled:bg-slate-700 dark:disabled:text-slate-500"
+                @click.stop="redeemCard(item)"
+              >
+                <UIcon name="i-lucide-coins" class="h-3.5 w-3.5" />
+                {{ redeemingId === item.id ? '兑换中…' : `用 ${nextRedeemPrice} 分兑换` }}
+              </button>
+              <p v-else class="mt-2 text-[11px] text-slate-400">当日未达标，无法兑换</p>
             </div>
           </div>
         </div>

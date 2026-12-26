@@ -438,6 +438,18 @@ export interface SentenceCard {
 export interface MissingSentenceCards {
   total: number;
   list: SentenceCard[];
+  /** 当前积分余额 */
+  pointsBalance: number;
+  /** 下一张漏签句签的兑换价（含递增） */
+  nextRedeemPrice: number;
+  /** 可用积分兑换的句签 id */
+  redeemableIds: number[];
+}
+
+/** 用积分兑换漏签句签的结果。 */
+export interface RedeemCardResult {
+  price: number;
+  balance: number;
 }
 
 /* ------------------------------ 接龙 ------------------------------ */

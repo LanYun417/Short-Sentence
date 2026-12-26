@@ -2,7 +2,7 @@
  * 每日句签：领取 / 我的 / 未拥有。
  */
 import { request } from '../utils/request';
-import type { MissingSentenceCards, SentenceCard } from './types';
+import type { MissingSentenceCards, RedeemCardResult, SentenceCard } from './types';
 
 /** 领取今日句签（完成每日目标且今日句签就绪才返回，否则 null）。 */
 export function claimTodayCard(): Promise<SentenceCard | null> {
@@ -22,4 +22,12 @@ export function fetchMissingCards(): Promise<MissingSentenceCards> {
 /** 今日句签是否已领取（轻量查询，不返回卡片内容）。 */
 export function fetchTodayCardStatus(): Promise<{ obtained: boolean; bizDate: string }> {
   return request<{ obtained: boolean; bizDate: string }>('/client/sentence-card/today');
+}
+
+/** 用积分兑换一张历史漏签句签。 */
+export function redeemCardApi(cardId: number): Promise<RedeemCardResult> {
+  return request<RedeemCardResult>('/client/sentence-card/redeem', {
+    method: 'POST',
+    data: { cardId },
+  });
 }

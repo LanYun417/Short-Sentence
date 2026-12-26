@@ -125,6 +125,8 @@ export interface AnswerResult {
   todayGoal: number;
   /** 本次作答获得的经验（重复提交命中幂等时为 0）——App 端用来做「+N XP」即时反馈 */
   xpEarned?: number;
+  /** 本次作答获得的可消费积分（仅答对得分，受每日上限约束） */
+  pointsEarned?: number;
   /** 本次作答恰好完成每日目标的额外奖励经验（未触发为 0） */
   goalBonus?: number;
   /** 本次新解锁的成就 */
@@ -210,6 +212,12 @@ export interface MissingSentenceCards {
   total: number;
   /** 最近的未拥有句签（按业务日期倒序） */
   list: SentenceCard[];
+  /** 当前积分余额 */
+  pointsBalance: number;
+  /** 下一张漏签句签的兑换价（含递增） */
+  nextRedeemPrice: number;
+  /** 可用积分兑换的句签 id（历史达标日 × 当天句签就绪 − 已拥有） */
+  redeemableIds: number[];
 }
 
 /** 微游戏化：CEFR 等级信息。 */

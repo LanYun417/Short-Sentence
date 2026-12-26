@@ -35,6 +35,7 @@ export type ClientUserAvgAggregateOutputType = {
   emailReminder: number | null
   weeklyReportEmail: number | null
   dailyAiQuota: number | null
+  pointsBalance: number | null
 }
 
 export type ClientUserSumAggregateOutputType = {
@@ -46,6 +47,7 @@ export type ClientUserSumAggregateOutputType = {
   emailReminder: number | null
   weeklyReportEmail: number | null
   dailyAiQuota: number | null
+  pointsBalance: number | null
 }
 
 export type ClientUserMinAggregateOutputType = {
@@ -70,6 +72,7 @@ export type ClientUserMinAggregateOutputType = {
   wechatUnionid: string | null
   deletedAt: Date | null
   dailyAiQuota: number | null
+  pointsBalance: number | null
 }
 
 export type ClientUserMaxAggregateOutputType = {
@@ -94,6 +97,7 @@ export type ClientUserMaxAggregateOutputType = {
   wechatUnionid: string | null
   deletedAt: Date | null
   dailyAiQuota: number | null
+  pointsBalance: number | null
 }
 
 export type ClientUserCountAggregateOutputType = {
@@ -118,6 +122,7 @@ export type ClientUserCountAggregateOutputType = {
   wechatUnionid: number
   deletedAt: number
   dailyAiQuota: number
+  pointsBalance: number
   _all: number
 }
 
@@ -131,6 +136,7 @@ export type ClientUserAvgAggregateInputType = {
   emailReminder?: true
   weeklyReportEmail?: true
   dailyAiQuota?: true
+  pointsBalance?: true
 }
 
 export type ClientUserSumAggregateInputType = {
@@ -142,6 +148,7 @@ export type ClientUserSumAggregateInputType = {
   emailReminder?: true
   weeklyReportEmail?: true
   dailyAiQuota?: true
+  pointsBalance?: true
 }
 
 export type ClientUserMinAggregateInputType = {
@@ -166,6 +173,7 @@ export type ClientUserMinAggregateInputType = {
   wechatUnionid?: true
   deletedAt?: true
   dailyAiQuota?: true
+  pointsBalance?: true
 }
 
 export type ClientUserMaxAggregateInputType = {
@@ -190,6 +198,7 @@ export type ClientUserMaxAggregateInputType = {
   wechatUnionid?: true
   deletedAt?: true
   dailyAiQuota?: true
+  pointsBalance?: true
 }
 
 export type ClientUserCountAggregateInputType = {
@@ -214,6 +223,7 @@ export type ClientUserCountAggregateInputType = {
   wechatUnionid?: true
   deletedAt?: true
   dailyAiQuota?: true
+  pointsBalance?: true
   _all?: true
 }
 
@@ -325,6 +335,7 @@ export type ClientUserGroupByOutputType = {
   wechatUnionid: string | null
   deletedAt: Date | null
   dailyAiQuota: number | null
+  pointsBalance: number
   _count: ClientUserCountAggregateOutputType | null
   _avg: ClientUserAvgAggregateOutputType | null
   _sum: ClientUserSumAggregateOutputType | null
@@ -372,6 +383,7 @@ export type ClientUserWhereInput = {
   wechatUnionid?: Prisma.StringNullableFilter<"ClientUser"> | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"ClientUser"> | Date | string | null
   dailyAiQuota?: Prisma.IntNullableFilter<"ClientUser"> | number | null
+  pointsBalance?: Prisma.IntFilter<"ClientUser"> | number
 }
 
 export type ClientUserOrderByWithRelationInput = {
@@ -396,6 +408,7 @@ export type ClientUserOrderByWithRelationInput = {
   wechatUnionid?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   dailyAiQuota?: Prisma.SortOrderInput | Prisma.SortOrder
+  pointsBalance?: Prisma.SortOrder
   _relevance?: Prisma.ClientUserOrderByRelevanceInput
 }
 
@@ -424,6 +437,7 @@ export type ClientUserWhereUniqueInput = Prisma.AtLeast<{
   wechatUnionid?: Prisma.StringNullableFilter<"ClientUser"> | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"ClientUser"> | Date | string | null
   dailyAiQuota?: Prisma.IntNullableFilter<"ClientUser"> | number | null
+  pointsBalance?: Prisma.IntFilter<"ClientUser"> | number
 }, "id" | "email" | "wechatOpenid">
 
 export type ClientUserOrderByWithAggregationInput = {
@@ -448,6 +462,7 @@ export type ClientUserOrderByWithAggregationInput = {
   wechatUnionid?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   dailyAiQuota?: Prisma.SortOrderInput | Prisma.SortOrder
+  pointsBalance?: Prisma.SortOrder
   _count?: Prisma.ClientUserCountOrderByAggregateInput
   _avg?: Prisma.ClientUserAvgOrderByAggregateInput
   _max?: Prisma.ClientUserMaxOrderByAggregateInput
@@ -480,6 +495,7 @@ export type ClientUserScalarWhereWithAggregatesInput = {
   wechatUnionid?: Prisma.StringNullableWithAggregatesFilter<"ClientUser"> | string | null
   deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"ClientUser"> | Date | string | null
   dailyAiQuota?: Prisma.IntNullableWithAggregatesFilter<"ClientUser"> | number | null
+  pointsBalance?: Prisma.IntWithAggregatesFilter<"ClientUser"> | number
 }
 
 export type ClientUserCreateInput = {
@@ -504,6 +520,7 @@ export type ClientUserCreateInput = {
   wechatUnionid?: string | null
   deletedAt?: Date | string | null
   dailyAiQuota?: number | null
+  pointsBalance?: number
 }
 
 export type ClientUserUncheckedCreateInput = {
@@ -528,6 +545,7 @@ export type ClientUserUncheckedCreateInput = {
   wechatUnionid?: string | null
   deletedAt?: Date | string | null
   dailyAiQuota?: number | null
+  pointsBalance?: number
 }
 
 export type ClientUserUpdateInput = {
@@ -552,6 +570,7 @@ export type ClientUserUpdateInput = {
   wechatUnionid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dailyAiQuota?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  pointsBalance?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type ClientUserUncheckedUpdateInput = {
@@ -576,6 +595,7 @@ export type ClientUserUncheckedUpdateInput = {
   wechatUnionid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dailyAiQuota?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  pointsBalance?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type ClientUserCreateManyInput = {
@@ -600,6 +620,7 @@ export type ClientUserCreateManyInput = {
   wechatUnionid?: string | null
   deletedAt?: Date | string | null
   dailyAiQuota?: number | null
+  pointsBalance?: number
 }
 
 export type ClientUserUpdateManyMutationInput = {
@@ -624,6 +645,7 @@ export type ClientUserUpdateManyMutationInput = {
   wechatUnionid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dailyAiQuota?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  pointsBalance?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type ClientUserUncheckedUpdateManyInput = {
@@ -648,6 +670,7 @@ export type ClientUserUncheckedUpdateManyInput = {
   wechatUnionid?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   dailyAiQuota?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  pointsBalance?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type ClientUserOrderByRelevanceInput = {
@@ -678,6 +701,7 @@ export type ClientUserCountOrderByAggregateInput = {
   wechatUnionid?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
   dailyAiQuota?: Prisma.SortOrder
+  pointsBalance?: Prisma.SortOrder
 }
 
 export type ClientUserAvgOrderByAggregateInput = {
@@ -689,6 +713,7 @@ export type ClientUserAvgOrderByAggregateInput = {
   emailReminder?: Prisma.SortOrder
   weeklyReportEmail?: Prisma.SortOrder
   dailyAiQuota?: Prisma.SortOrder
+  pointsBalance?: Prisma.SortOrder
 }
 
 export type ClientUserMaxOrderByAggregateInput = {
@@ -713,6 +738,7 @@ export type ClientUserMaxOrderByAggregateInput = {
   wechatUnionid?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
   dailyAiQuota?: Prisma.SortOrder
+  pointsBalance?: Prisma.SortOrder
 }
 
 export type ClientUserMinOrderByAggregateInput = {
@@ -737,6 +763,7 @@ export type ClientUserMinOrderByAggregateInput = {
   wechatUnionid?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
   dailyAiQuota?: Prisma.SortOrder
+  pointsBalance?: Prisma.SortOrder
 }
 
 export type ClientUserSumOrderByAggregateInput = {
@@ -748,6 +775,7 @@ export type ClientUserSumOrderByAggregateInput = {
   emailReminder?: Prisma.SortOrder
   weeklyReportEmail?: Prisma.SortOrder
   dailyAiQuota?: Prisma.SortOrder
+  pointsBalance?: Prisma.SortOrder
 }
 
 export type NullableIntFieldUpdateOperationsInput = {
@@ -782,6 +810,7 @@ export type ClientUserSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   wechatUnionid?: boolean
   deletedAt?: boolean
   dailyAiQuota?: boolean
+  pointsBalance?: boolean
 }, ExtArgs["result"]["clientUser"]>
 
 
@@ -808,9 +837,10 @@ export type ClientUserSelectScalar = {
   wechatUnionid?: boolean
   deletedAt?: boolean
   dailyAiQuota?: boolean
+  pointsBalance?: boolean
 }
 
-export type ClientUserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "password" | "nickname" | "avatarFileId" | "birthday" | "gender" | "signature" | "bgCardId" | "xp" | "status" | "emailReminder" | "weeklyReportEmail" | "lastLoginAt" | "passwordChangedAt" | "createdAt" | "updatedAt" | "wechatOpenid" | "wechatUnionid" | "deletedAt" | "dailyAiQuota", ExtArgs["result"]["clientUser"]>
+export type ClientUserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "email" | "password" | "nickname" | "avatarFileId" | "birthday" | "gender" | "signature" | "bgCardId" | "xp" | "status" | "emailReminder" | "weeklyReportEmail" | "lastLoginAt" | "passwordChangedAt" | "createdAt" | "updatedAt" | "wechatOpenid" | "wechatUnionid" | "deletedAt" | "dailyAiQuota" | "pointsBalance", ExtArgs["result"]["clientUser"]>
 
 export type $ClientUserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "ClientUser"
@@ -900,6 +930,10 @@ export type $ClientUserPayload<ExtArgs extends runtime.Types.Extensions.Internal
      * 专属每日 AI 额度（null = 跟随全局配置；0 表示禁用该用户的 AI 调用）
      */
     dailyAiQuota: number | null
+    /**
+     * 可消费积分余额（答题按规则获得，用于兑换漏签句签；与只增不减的 XP 完全独立）
+     */
+    pointsBalance: number
   }, ExtArgs["result"]["clientUser"]>
   composites: {}
 }
@@ -1290,6 +1324,7 @@ export interface ClientUserFieldRefs {
   readonly wechatUnionid: Prisma.FieldRef<"ClientUser", 'String'>
   readonly deletedAt: Prisma.FieldRef<"ClientUser", 'DateTime'>
   readonly dailyAiQuota: Prisma.FieldRef<"ClientUser", 'Int'>
+  readonly pointsBalance: Prisma.FieldRef<"ClientUser", 'Int'>
 }
     
 

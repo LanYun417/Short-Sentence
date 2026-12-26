@@ -2,10 +2,17 @@
  * 每日句签控制器（/api/client/sentence-card）。
  * 权限口径：需登录（client 令牌）；数据按 userId 隔离。
  */
-import { Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { CurrentClientUser } from '../../../common/auth/auth.guard.js';
 import type { ClientUserContext } from '../../../common/types.js';
-import { SentenceCardService, type MissingSentenceCards, type SentenceCardView } from './sentence-card.service.js';
+import {
+  SentenceCardService,
+  type MissingSentenceCards,
+  type RedeemableCards,
+  type RedeemCardResult,
+  type SentenceCardView,
+} from './sentence-card.service.js';
+import { RedeemCardDto } from './dto.js';
 
 @Controller('client/sentence-card')
 export class SentenceCardController {
@@ -33,5 +40,17 @@ export class SentenceCardController {
   @Get('today')
   async today(@CurrentClientUser() user: ClientUserContext): Promise<{ obtained: boolean; bizDate: string }> {
     return this.sentenceCard.todayStatus(user.userId);
+  }
+
+  /** 可用积分兑换的漏签句签（含当前余额与下一张价格）。 */
+  @Get('redeemable')
+  async redeemable(@CurrentClientUser() user: ClientUserContext): Promise<RedeemableCards> {
+    return this.sentenceCard.listRedeemable(user.userId);
+  }
+
+  /** 用积分兑换一张历史漏签句签（服务端校验范围、价格与余额）。 */
+  @Post('redeem')
+  async redeem(@CurrentClientUser() user: ClientUserContext, @Body() dto: RedeemCardDto): Promise<RedeemCardResult> {
+    return this.sentenceCard.redeemMissed(user.userId, dto.cardId);
   }
 }

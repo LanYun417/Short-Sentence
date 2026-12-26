@@ -246,18 +246,48 @@ class SentenceCard {
 /// 后端 `/client/sentence-card/missing` 返回最近的未拥有句签（按业务日期倒序），
 /// `total` 可能大于 `list.length`——列表只给一页预览，总数单独给。
 class MissingSentenceCards {
-  const MissingSentenceCards({required this.total, required this.list});
+  const MissingSentenceCards({
+    required this.total,
+    required this.list,
+    this.pointsBalance = 0,
+    this.nextRedeemPrice = 60,
+    this.redeemableIds = const <int>[],
+  });
 
   final int total;
   final List<SentenceCard> list;
+  final int pointsBalance;
+  final int nextRedeemPrice;
+  final List<int> redeemableIds;
 
   factory MissingSentenceCards.fromJson(Map<String, dynamic> json) {
     final list = json['list'];
+    final ids = json['redeemableIds'];
     return MissingSentenceCards(
       total: (json['total'] as num?)?.toInt() ?? 0,
       list: list is List
           ? list.whereType<Map<String, dynamic>>().map(SentenceCard.fromJson).toList()
           : const <SentenceCard>[],
+      pointsBalance: (json['pointsBalance'] as num?)?.toInt() ?? 0,
+      nextRedeemPrice: (json['nextRedeemPrice'] as num?)?.toInt() ?? 60,
+      redeemableIds: ids is List
+          ? ids.whereType<num>().map((e) => e.toInt()).toList()
+          : const <int>[],
+    );
+  }
+}
+
+/// 积分兑换漏签句签的结果。
+class RedeemCardResult {
+  const RedeemCardResult({required this.price, required this.balance});
+
+  final int price;
+  final int balance;
+
+  factory RedeemCardResult.fromJson(Map<String, dynamic> json) {
+    return RedeemCardResult(
+      price: (json['price'] as num?)?.toInt() ?? 0,
+      balance: (json['balance'] as num?)?.toInt() ?? 0,
     );
   }
 }

@@ -27,6 +27,7 @@ import { SubmissionAdminController } from './submission/submission-admin.control
 import { SubmissionService } from './submission/submission.service.js';
 import { FeedbackService } from './feedback/feedback.service.js';
 import { ClientAiController } from './ai/client-ai.controller.js';
+import { PointsController } from './points/points.controller.js';
 import { ClientAiService } from './ai/client-ai.service.js';
 import { CategoriesController } from './categories/categories.controller.js';
 import { ClientNoticeController } from './notice/client-notice.controller.js';
@@ -64,6 +65,7 @@ import { TeamAdminController } from './team/team-admin.controller.js';
     // 产品反馈（对产品本身的意见；后台处理在 FeedbackModule）
     FeedbackController,
     ClientAiController,
+    PointsController,
     CategoriesController,
     // 客户端公告读取（广播表 client_notice；后台发布在 NoticeModule）
     ClientNoticeController,

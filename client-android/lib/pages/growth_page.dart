@@ -90,10 +90,7 @@ class _GrowthPageState extends ConsumerState<GrowthPage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _MissingSheet(
-        cards: state.missing,
-        total: state.missingTotal,
-      ),
+      builder: (_) => const _MissingSheet(),
     );
   }
 
@@ -1882,9 +1879,21 @@ class _CardWall extends StatelessWidget {
 }
 
 class _CardTile extends StatelessWidget {
-  const _CardTile({required this.card});
+  const _CardTile({
+    required this.card,
+    this.redeemable = false,
+    this.price = 60,
+    this.balance = 0,
+    this.busy = false,
+    this.onRedeem,
+  });
 
   final SentenceCard card;
+  final bool redeemable;
+  final int price;
+  final int balance;
+  final bool busy;
+  final VoidCallback? onRedeem;
 
   @override
   Widget build(BuildContext context) {
@@ -1945,6 +1954,28 @@ class _CardTile extends StatelessWidget {
                   maxLines: 1,
                   style: const TextStyle(color: dateColor, fontSize: 10),
                 ),
+                if (redeemable) ...<Widget>[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: busy || balance < price ? null : onRedeem,
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: const TextStyle(fontSize: 11),
+                      ),
+                      child: Text(busy ? '兑换中…' : '用 $price 积分兑换'),
+                    ),
+                  ),
+                ] else ...<Widget>[
+                  const SizedBox(height: 6),
+                  const Text(
+                    '当日未达标，无法兑换',
+                    style: TextStyle(color: dateColor, fontSize: 10),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1954,16 +1985,17 @@ class _CardTile extends StatelessWidget {
   }
 }
 
-/// 未拥有句签底部面板。
-class _MissingSheet extends StatelessWidget {
-  const _MissingSheet({required this.cards, required this.total});
-
-  final List<SentenceCard> cards;
-  final int total;
+/// 未拥有句签底部面板（含积分兑换漏签句签）。
+class _MissingSheet extends ConsumerWidget {
+  const _MissingSheet();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
+    final state = ref.watch(cardControllerProvider);
+    final cards = state.missing;
+    final total = state.missingTotal;
+    final redeemable = state.redeemableIds.toSet();
     return DraggableScrollableSheet(
       initialChildSize: 0.7,
       maxChildSize: 0.9,
@@ -2000,6 +2032,26 @@ class _MissingSheet extends StatelessWidget {
               ],
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: colors.gold.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.toll_rounded, size: 16, color: colors.gold),
+                  const SizedBox(width: 6),
+                  Text(
+                    '积分 ${state.pointsBalance} · 下一张需 ${state.nextRedeemPrice} 分（每兑换一张 +20）',
+                    style: TextStyle(fontSize: 11, color: colors.inkSoft),
+                  ),
+                ],
+              ),
+            ),
+          ),
           Expanded(
             child: cards.isEmpty
                 ? Center(
@@ -2023,7 +2075,31 @@ class _MissingSheet extends StatelessWidget {
                               for (final card in cards)
                                 SizedBox(
                                   width: tileWidth,
-                                  child: _CardTile(card: card),
+                                  child: _CardTile(
+                                    card: card,
+                                    redeemable: redeemable.contains(card.id),
+                                    price: state.nextRedeemPrice,
+                                    balance: state.pointsBalance,
+                                    busy: state.redeemingCardId != null,
+                                    onRedeem: () async {
+                                      final result = await ref
+                                          .read(cardControllerProvider.notifier)
+                                          .redeem(card.id);
+                                      if (!context.mounted) {
+                                        return;
+                                      }
+                                      final error = ref.read(cardControllerProvider).error;
+                                      if (result != null) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('已兑换，剩余 ${result.balance} 积分')),
+                                        );
+                                      } else if (error != null) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text(error)),
+                                        );
+                                      }
+                                    },
+                                  ),
                                 ),
                             ],
                           ),

@@ -95,6 +95,8 @@ export interface ClientUserItem {
   streak: number;
   /** 专属每日 AI 额度（null = 跟随全局；0 = 禁用） */
   dailyAiQuota: number | null;
+  /** 可消费积分余额（答题获得，用于兑换漏签句签） */
+  pointsBalance: number;
 }
 
 /** 详情（含最近答题）。 */
@@ -158,6 +160,7 @@ export class ClientUsersService {
           lastLoginAt: true,
           createdAt: true,
           dailyAiQuota: true,
+          pointsBalance: true,
         },
       }),
       this.prisma.clientUser.count({ where }),
@@ -180,6 +183,7 @@ export class ClientUsersService {
         lastLoginAt: row.lastLoginAt,
         createdAt: row.createdAt,
         dailyAiQuota: row.dailyAiQuota,
+        pointsBalance: row.pointsBalance,
         answerCount: stat?.answerCount ?? 0,
         correctCount: stat?.correctCount ?? 0,
         favoriteCount: stat?.favoriteCount ?? 0,
@@ -306,6 +310,7 @@ export class ClientUsersService {
         lastLoginAt: true,
         createdAt: true,
         dailyAiQuota: true,
+        pointsBalance: true,
       },
     });
     if (!row) {
@@ -342,6 +347,7 @@ export class ClientUsersService {
       lastLoginAt: row.lastLoginAt,
       createdAt: row.createdAt,
       dailyAiQuota: row.dailyAiQuota,
+      pointsBalance: row.pointsBalance,
       answerCount: stat?.answerCount ?? 0,
       correctCount: stat?.correctCount ?? 0,
       favoriteCount: stat?.favoriteCount ?? 0,

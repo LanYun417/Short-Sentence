@@ -412,6 +412,7 @@ export const ModelName = {
   SysConfig: 'SysConfig',
   File: 'File',
   ClientXpLog: 'ClientXpLog',
+  ClientPointLog: 'ClientPointLog',
   Achievement: 'Achievement',
   UserAchievement: 'UserAchievement',
   IpBan: 'IpBan',
@@ -465,7 +466,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "appVersion" | "chainTopic" | "chainEntry" | "chainEntryLike" | "chainEntryReport" | "clientAccountDeletion" | "clientFeedback" | "clientNotice" | "clientNoticeRead" | "userSubmission" | "dictType" | "dictItem" | "sysConfig" | "file" | "clientXpLog" | "achievement" | "userAchievement" | "ipBan" | "ipaPhoneme" | "ipaLearningRecord" | "loginLog" | "operationLog" | "httpLog" | "notice" | "dailySentenceCard" | "userSentenceCard" | "clientUser" | "sentenceCategory" | "sentence" | "sentenceGenTask" | "sentenceRecord" | "sentenceFavorite" | "sentenceReport" | "userCheckin" | "aiCallLog" | "studyStageProgress" | "stageDialogueSession" | "stageDialogueMessage" | "stageScript" | "stageStory" | "studyTeam" | "studyTeamMember" | "studyTeamMessage" | "user" | "role" | "menu" | "dept" | "userRole" | "roleMenu" | "roleDept" | "userMenu" | "taskLog" | "wordRoot"
+    modelProps: "appVersion" | "chainTopic" | "chainEntry" | "chainEntryLike" | "chainEntryReport" | "clientAccountDeletion" | "clientFeedback" | "clientNotice" | "clientNoticeRead" | "userSubmission" | "dictType" | "dictItem" | "sysConfig" | "file" | "clientXpLog" | "clientPointLog" | "achievement" | "userAchievement" | "ipBan" | "ipaPhoneme" | "ipaLearningRecord" | "loginLog" | "operationLog" | "httpLog" | "notice" | "dailySentenceCard" | "userSentenceCard" | "clientUser" | "sentenceCategory" | "sentence" | "sentenceGenTask" | "sentenceRecord" | "sentenceFavorite" | "sentenceReport" | "userCheckin" | "aiCallLog" | "studyStageProgress" | "stageDialogueSession" | "stageDialogueMessage" | "stageScript" | "stageStory" | "studyTeam" | "studyTeamMember" | "studyTeamMessage" | "user" | "role" | "menu" | "dept" | "userRole" | "roleMenu" | "roleDept" | "userMenu" | "taskLog" | "wordRoot"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1456,6 +1457,72 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.ClientXpLogCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.ClientXpLogCountAggregateOutputType> | number
+        }
+      }
+    }
+    ClientPointLog: {
+      payload: Prisma.$ClientPointLogPayload<ExtArgs>
+      fields: Prisma.ClientPointLogFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ClientPointLogFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientPointLogPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ClientPointLogFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientPointLogPayload>
+        }
+        findFirst: {
+          args: Prisma.ClientPointLogFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientPointLogPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ClientPointLogFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientPointLogPayload>
+        }
+        findMany: {
+          args: Prisma.ClientPointLogFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientPointLogPayload>[]
+        }
+        create: {
+          args: Prisma.ClientPointLogCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientPointLogPayload>
+        }
+        createMany: {
+          args: Prisma.ClientPointLogCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        delete: {
+          args: Prisma.ClientPointLogDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientPointLogPayload>
+        }
+        update: {
+          args: Prisma.ClientPointLogUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientPointLogPayload>
+        }
+        deleteMany: {
+          args: Prisma.ClientPointLogDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ClientPointLogUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        upsert: {
+          args: Prisma.ClientPointLogUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClientPointLogPayload>
+        }
+        aggregate: {
+          args: Prisma.ClientPointLogAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateClientPointLog>
+        }
+        groupBy: {
+          args: Prisma.ClientPointLogGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ClientPointLogGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ClientPointLogCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ClientPointLogCountAggregateOutputType> | number
         }
       }
     }
@@ -4229,6 +4296,19 @@ export const ClientXpLogScalarFieldEnum = {
 export type ClientXpLogScalarFieldEnum = (typeof ClientXpLogScalarFieldEnum)[keyof typeof ClientXpLogScalarFieldEnum]
 
 
+export const ClientPointLogScalarFieldEnum = {
+  id: 'id',
+  eventKey: 'eventKey',
+  userId: 'userId',
+  eventType: 'eventType',
+  amount: 'amount',
+  remark: 'remark',
+  createdAt: 'createdAt'
+} as const
+
+export type ClientPointLogScalarFieldEnum = (typeof ClientPointLogScalarFieldEnum)[keyof typeof ClientPointLogScalarFieldEnum]
+
+
 export const AchievementScalarFieldEnum = {
   code: 'code',
   name: 'name',
@@ -4418,7 +4498,8 @@ export const ClientUserScalarFieldEnum = {
   wechatOpenid: 'wechatOpenid',
   wechatUnionid: 'wechatUnionid',
   deletedAt: 'deletedAt',
-  dailyAiQuota: 'dailyAiQuota'
+  dailyAiQuota: 'dailyAiQuota',
+  pointsBalance: 'pointsBalance'
 } as const
 
 export type ClientUserScalarFieldEnum = (typeof ClientUserScalarFieldEnum)[keyof typeof ClientUserScalarFieldEnum]
@@ -5000,6 +5081,15 @@ export const ClientXpLogOrderByRelevanceFieldEnum = {
 export type ClientXpLogOrderByRelevanceFieldEnum = (typeof ClientXpLogOrderByRelevanceFieldEnum)[keyof typeof ClientXpLogOrderByRelevanceFieldEnum]
 
 
+export const ClientPointLogOrderByRelevanceFieldEnum = {
+  eventKey: 'eventKey',
+  eventType: 'eventType',
+  remark: 'remark'
+} as const
+
+export type ClientPointLogOrderByRelevanceFieldEnum = (typeof ClientPointLogOrderByRelevanceFieldEnum)[keyof typeof ClientPointLogOrderByRelevanceFieldEnum]
+
+
 export const AchievementOrderByRelevanceFieldEnum = {
   code: 'code',
   name: 'name',
@@ -5572,6 +5662,7 @@ export type GlobalOmitConfig = {
   sysConfig?: Prisma.SysConfigOmit
   file?: Prisma.FileOmit
   clientXpLog?: Prisma.ClientXpLogOmit
+  clientPointLog?: Prisma.ClientPointLogOmit
   achievement?: Prisma.AchievementOmit
   userAchievement?: Prisma.UserAchievementOmit
   ipBan?: Prisma.IpBanOmit

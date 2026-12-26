@@ -132,6 +132,13 @@ export type File = Prisma.FileModel
  */
 export type ClientXpLog = Prisma.ClientXpLogModel
 /**
+ * Model ClientPointLog
+ * 可消费积分账本（一行 = 一次获得或消费；event_key 唯一即幂等保证）。
+ * 与只增不减的 client_xp_log 刻意分开：XP 管等级/成就，积分专用于兑换漏签句签，
+ * 允许消费扣减，但仅限单一用途，避免把成长体系变成会「失去」的焦虑源。
+ */
+export type ClientPointLog = Prisma.ClientPointLogModel
+/**
  * Model Achievement
  * 成就定义（由种子写入；code 为稳定业务键，勿随意改动）
  */

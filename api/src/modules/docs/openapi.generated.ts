@@ -173,6 +173,9 @@ export const OPENAPI_DOC: Record<string, unknown> = {
       "name": "LeaderboardAdmin"
     },
     {
+      "name": "Points"
+    },
+    {
       "name": "Site"
     },
     {
@@ -9397,6 +9400,91 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
+    "/api/client/sentence-card/redeemable": {
+      "get": {
+        "tags": [
+          "句签"
+        ],
+        "summary": "可用积分兑换的漏签句签（含当前余额与下一张价格）",
+        "operationId": "get__api_client_sentence_card_redeemable",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": "页码"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10
+            },
+            "description": "每页条数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "list": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "page": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "example": 10
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/client/sentence-card/today": {
       "get": {
         "tags": [
@@ -9489,6 +9577,49 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ],
         "summary": "领取今日句签（完成每日目标且今日句签就绪时返回；否则 null）",
         "operationId": "post__api_client_sentence_card_claim",
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/client/sentence-card/redeem": {
+      "post": {
+        "tags": [
+          "句签"
+        ],
+        "summary": "用积分兑换一张历史漏签句签（服务端校验范围、价格与余额）",
+        "operationId": "post__api_client_sentence_card_redeem",
         "responses": {
           "200": {
             "description": "成功（统一信封 { code, message, data }）",
@@ -21423,12 +21554,97 @@ export const OPENAPI_DOC: Record<string, unknown> = {
         ]
       }
     },
+    "/api/client/points": {
+      "get": {
+        "tags": [
+          "Points"
+        ],
+        "summary": "积分概览（余额 / 今日已获 / 上限 / 下一张兑换价）",
+        "operationId": "get__api_client_points",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 1
+            },
+            "description": "页码"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10
+            },
+            "description": "每页条数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功（统一信封 { code, message, data }）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0,
+                      "description": "业务码，0 表示成功"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "success"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "list": {
+                          "type": "array",
+                          "items": {}
+                        },
+                        "total": {
+                          "type": "integer",
+                          "example": 0
+                        },
+                        "page": {
+                          "type": "integer",
+                          "example": 1
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "example": 10
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/api/client/site": {
       "get": {
         "tags": [
           "Site"
         ],
-        "summary": "读取站点公开配置（备案号）。每次实时读库，改完参数立即生效",
+        "summary": "读取站点公开配置（备案号 / 版权 / 协议正文）",
         "operationId": "get__api_client_site",
         "parameters": [
           {
@@ -23720,6 +23936,11 @@ export const OPENAPI_DOC: Record<string, unknown> = {
             "type": "string",
             "description": "备注",
             "example": "示例备注"
+          },
+          "previousValue": {
+            "type": "string",
+            "description": "编辑日志文件容量时回传打开表单时的值，防止覆盖其他窗口刚保存的设置。",
+            "example": "示例值"
           }
         },
         "required": [

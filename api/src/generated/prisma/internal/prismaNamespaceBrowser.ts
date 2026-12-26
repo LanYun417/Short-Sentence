@@ -66,6 +66,7 @@ export const ModelName = {
   SysConfig: 'SysConfig',
   File: 'File',
   ClientXpLog: 'ClientXpLog',
+  ClientPointLog: 'ClientPointLog',
   Achievement: 'Achievement',
   UserAchievement: 'UserAchievement',
   IpBan: 'IpBan',
@@ -345,6 +346,19 @@ export const ClientXpLogScalarFieldEnum = {
 export type ClientXpLogScalarFieldEnum = (typeof ClientXpLogScalarFieldEnum)[keyof typeof ClientXpLogScalarFieldEnum]
 
 
+export const ClientPointLogScalarFieldEnum = {
+  id: 'id',
+  eventKey: 'eventKey',
+  userId: 'userId',
+  eventType: 'eventType',
+  amount: 'amount',
+  remark: 'remark',
+  createdAt: 'createdAt'
+} as const
+
+export type ClientPointLogScalarFieldEnum = (typeof ClientPointLogScalarFieldEnum)[keyof typeof ClientPointLogScalarFieldEnum]
+
+
 export const AchievementScalarFieldEnum = {
   code: 'code',
   name: 'name',
@@ -534,7 +548,8 @@ export const ClientUserScalarFieldEnum = {
   wechatOpenid: 'wechatOpenid',
   wechatUnionid: 'wechatUnionid',
   deletedAt: 'deletedAt',
-  dailyAiQuota: 'dailyAiQuota'
+  dailyAiQuota: 'dailyAiQuota',
+  pointsBalance: 'pointsBalance'
 } as const
 
 export type ClientUserScalarFieldEnum = (typeof ClientUserScalarFieldEnum)[keyof typeof ClientUserScalarFieldEnum]
@@ -1114,6 +1129,15 @@ export const ClientXpLogOrderByRelevanceFieldEnum = {
 } as const
 
 export type ClientXpLogOrderByRelevanceFieldEnum = (typeof ClientXpLogOrderByRelevanceFieldEnum)[keyof typeof ClientXpLogOrderByRelevanceFieldEnum]
+
+
+export const ClientPointLogOrderByRelevanceFieldEnum = {
+  eventKey: 'eventKey',
+  eventType: 'eventType',
+  remark: 'remark'
+} as const
+
+export type ClientPointLogOrderByRelevanceFieldEnum = (typeof ClientPointLogOrderByRelevanceFieldEnum)[keyof typeof ClientPointLogOrderByRelevanceFieldEnum]
 
 
 export const AchievementOrderByRelevanceFieldEnum = {

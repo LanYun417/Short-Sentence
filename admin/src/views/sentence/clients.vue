@@ -598,6 +598,7 @@ onMounted(() => {
               </span>
               <span v-else class="text-gray-400">—</span>
             </el-descriptions-item>
+            <el-descriptions-item label="可用积分">{{ detail.pointsBalance }}</el-descriptions-item>
           </el-descriptions>
 
           <div class="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-800/50">

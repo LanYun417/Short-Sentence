@@ -141,11 +141,24 @@ class LibraryApi {
     }
   }
 
-  /// 未拥有的句签（最近的若干张 + 总数）。
+  /// 未拥有的句签（最近的若干张 + 总数 + 积分余额与可兑换集合）。
   Future<MissingSentenceCards> missing() async {
     try {
       final response = await _dio.get<dynamic>('/client/sentence-card/missing');
       return MissingSentenceCards.fromJson(_data(response));
+    } on DioException catch (error) {
+      throw _wrap(error);
+    }
+  }
+
+  /// 用积分兑换一张历史漏签句签。
+  Future<RedeemCardResult> redeemCard(int cardId) async {
+    try {
+      final response = await _dio.post<dynamic>(
+        '/client/sentence-card/redeem',
+        data: <String, dynamic>{'cardId': cardId},
+      );
+      return RedeemCardResult.fromJson(_data(response));
     } on DioException catch (error) {
       throw _wrap(error);
     }

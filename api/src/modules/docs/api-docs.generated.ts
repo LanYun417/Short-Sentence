@@ -2506,17 +2506,26 @@ export const API_DOCS: ApiDocGroup[] = [
             "required": false,
             "description": "备注",
             "example": "示例备注"
+          },
+          {
+            "name": "previousValue",
+            "in": "body",
+            "type": "string",
+            "required": false,
+            "description": "编辑日志文件容量时回传打开表单时的值，防止覆盖其他窗口刚保存的设置。",
+            "example": "示例值"
           }
         ],
         "examples": {
-          "curl": "curl -X PUT \"http://localhost:3000/api/configs/1\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"configName\": \"示例参数\",\n      \"configValue\": \"示例值\",\n      \"remark\": \"示例备注\"\n    }'",
+          "curl": "curl -X PUT \"http://localhost:3000/api/configs/1\" \\\n  -H \"Authorization: Bearer <accessToken>\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n      \"configName\": \"示例参数\",\n      \"configValue\": \"示例值\",\n      \"remark\": \"示例备注\",\n      \"previousValue\": \"示例值\"\n    }'",
           "pathParams": {
             "id": "1"
           },
           "requestBody": {
             "configName": "示例参数",
             "configValue": "示例值",
-            "remark": "示例备注"
+            "remark": "示例备注",
+            "previousValue": "示例值"
           }
         }
       },
@@ -5241,6 +5250,39 @@ export const API_DOCS: ApiDocGroup[] = [
       },
       {
         "method": "GET",
+        "path": "/api/client/sentence-card/redeemable",
+        "summary": "可用积分兑换的漏签句签（含当前余额与下一张价格）",
+        "permission": [],
+        "isPublic": false,
+        "action": "",
+        "params": [
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "页码，从 1 开始",
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "每页条数",
+            "example": 10
+          }
+        ],
+        "examples": {
+          "curl": "curl -X GET \"http://localhost:3000/api/client/sentence-card/redeemable?page=1&pageSize=10\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "query": {
+            "page": 1,
+            "pageSize": 10
+          }
+        }
+      },
+      {
+        "method": "GET",
         "path": "/api/client/sentence-card/today",
         "summary": "今日句签是否已获得（导航头像常驻特效用；轻量查询，不返回卡片内容）",
         "permission": [],
@@ -5281,6 +5323,17 @@ export const API_DOCS: ApiDocGroup[] = [
         "action": "",
         "examples": {
           "curl": "curl -X POST \"http://localhost:3000/api/client/sentence-card/claim\" \\\n  -H \"Authorization: Bearer <accessToken>\""
+        }
+      },
+      {
+        "method": "POST",
+        "path": "/api/client/sentence-card/redeem",
+        "summary": "用积分兑换一张历史漏签句签（服务端校验范围、价格与余额）",
+        "permission": [],
+        "isPublic": false,
+        "action": "",
+        "examples": {
+          "curl": "curl -X POST \"http://localhost:3000/api/client/sentence-card/redeem\" \\\n  -H \"Authorization: Bearer <accessToken>\""
         }
       }
     ]
@@ -11456,12 +11509,50 @@ export const API_DOCS: ApiDocGroup[] = [
     ]
   },
   {
+    "group": "Points",
+    "endpoints": [
+      {
+        "method": "GET",
+        "path": "/api/client/points",
+        "summary": "积分概览（余额 / 今日已获 / 上限 / 下一张兑换价）",
+        "permission": [],
+        "isPublic": false,
+        "action": "",
+        "params": [
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "页码，从 1 开始",
+            "example": 1
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "description": "每页条数",
+            "example": 10
+          }
+        ],
+        "examples": {
+          "curl": "curl -X GET \"http://localhost:3000/api/client/points?page=1&pageSize=10\" \\\n  -H \"Authorization: Bearer <accessToken>\"",
+          "query": {
+            "page": 1,
+            "pageSize": 10
+          }
+        }
+      }
+    ]
+  },
+  {
     "group": "Site",
     "endpoints": [
       {
         "method": "GET",
         "path": "/api/client/site",
-        "summary": "读取站点公开配置（备案号）。每次实时读库，改完参数立即生效",
+        "summary": "读取站点公开配置（备案号 / 版权 / 协议正文）",
         "permission": [],
         "isPublic": true,
         "action": "",

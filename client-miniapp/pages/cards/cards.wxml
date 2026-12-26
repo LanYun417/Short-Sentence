@@ -57,7 +57,10 @@
   <block wx:else>
     <view wx:if="{{missing.length === 0}}" class="empty">没有更多可解锁的句签</view>
     <block wx:else>
-      <text class="missing-tip">还有 {{missingTotal}} 张未解锁</text>
+      <view class="points-bar">
+        <text class="missing-tip">还有 {{missingTotal}} 张未解锁</text>
+        <text class="points-text">积分 {{pointsBalance}} · 下一张需 {{nextRedeemPrice}} 分</text>
+      </view>
       <view class="card-list">
         <view
           wx:for="{{missing}}"
@@ -71,6 +74,16 @@
           <view class="card-item-body">
             <text class="card-item-title">{{item.title || '未解锁句签'}}</text>
             <text class="card-item-en ellipsis">{{item.bizDate}}</text>
+            <button
+              wx:if="{{item.redeemable}}"
+              class="btn btn-primary redeem-btn"
+              disabled="{{pointsBalance < nextRedeemPrice || redeemingId !== null}}"
+              data-id="{{item.id}}"
+              catchtap="onRedeem"
+            >
+              {{redeemingId === item.id ? '兑换中…' : '用 ' + nextRedeemPrice + ' 分兑换'}}
+            </button>
+            <text wx:else class="muted">当日未达标，无法兑换</text>
           </view>
         </view>
       </view>
@@ -111,7 +124,16 @@
       <block wx:else>
         <text class="sheet-date">{{detail.bizDate}}</text>
         <text class="sheet-title">{{detail.title || '未解锁句签'}}</text>
-        <text class="sheet-blessing">完成对应日期的目标即可解锁</text>
+        <text class="sheet-blessing">完成对应日期的目标即可用积分兑换</text>
+        <button
+          wx:if="{{detail.redeemable}}"
+          class="btn btn-primary btn-block mt-16"
+          disabled="{{pointsBalance < nextRedeemPrice || redeemingId !== null}}"
+          data-id="{{detail.id}}"
+          catchtap="onRedeem"
+        >
+          {{redeemingId === detail.id ? '兑换中…' : '用 ' + nextRedeemPrice + ' 分兑换（余额 ' + pointsBalance + '）'}}
+        </button>
       </block>
 
       <button class="btn btn-ghost btn-block mt-24" bindtap="onCloseDetail">关闭</button>

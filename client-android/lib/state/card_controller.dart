@@ -20,6 +20,10 @@ class CardState {
     this.missing = const <SentenceCard>[],
     this.missingTotal = 0,
     this.missingLoaded = false,
+    this.pointsBalance = 0,
+    this.nextRedeemPrice = 60,
+    this.redeemableIds = const <int>[],
+    this.redeemingCardId,
     this.loading = false,
     this.claiming = false,
     this.error,
@@ -46,6 +50,18 @@ class CardState {
   /// 未拥有列表是否已拉过。
   final bool missingLoaded;
 
+  /// 可消费积分余额（答题获得，用于兑换漏签句签）。
+  final int pointsBalance;
+
+  /// 下一张漏签句签的兑换价（随已兑换张数递增）。
+  final int nextRedeemPrice;
+
+  /// 可兑换的句签 id（历史达标日 × 当天句签就绪 − 已拥有）。
+  final List<int> redeemableIds;
+
+  /// 正在兑换的句签 id（防重复点击）。
+  final int? redeemingCardId;
+
   final bool loading;
   final bool claiming;
   final String? error;
@@ -66,6 +82,11 @@ class CardState {
     List<SentenceCard>? missing,
     int? missingTotal,
     bool? missingLoaded,
+    int? pointsBalance,
+    int? nextRedeemPrice,
+    List<int>? redeemableIds,
+    int? redeemingCardId,
+    bool clearRedeeming = false,
     bool? loading,
     bool? claiming,
     String? error,
@@ -79,6 +100,10 @@ class CardState {
       missing: missing ?? this.missing,
       missingTotal: missingTotal ?? this.missingTotal,
       missingLoaded: missingLoaded ?? this.missingLoaded,
+      pointsBalance: pointsBalance ?? this.pointsBalance,
+      nextRedeemPrice: nextRedeemPrice ?? this.nextRedeemPrice,
+      redeemableIds: redeemableIds ?? this.redeemableIds,
+      redeemingCardId: clearRedeeming ? null : (redeemingCardId ?? this.redeemingCardId),
       loading: loading ?? this.loading,
       claiming: claiming ?? this.claiming,
       error: clearError ? null : (error ?? this.error),
@@ -183,11 +208,32 @@ class CardController extends Notifier<CardState> {
       state = state.copyWith(
         missing: data.list,
         missingTotal: data.total,
+        pointsBalance: data.pointsBalance,
+        nextRedeemPrice: data.nextRedeemPrice,
+        redeemableIds: data.redeemableIds,
         missingLoaded: true,
         clearError: true,
       );
     } catch (error) {
       state = state.copyWith(error: _message(error));
+    }
+  }
+
+  /// 用积分兑换一张漏签句签；成功后刷新句签册与未拥有列表。
+  Future<RedeemCardResult?> redeem(int cardId) async {
+    if (state.redeemingCardId != null) {
+      return null;
+    }
+    state = state.copyWith(redeemingCardId: cardId, clearError: true);
+    try {
+      final result = await _api.redeemCard(cardId);
+      await load(force: true);
+      await loadMissing(force: true);
+      state = state.copyWith(clearRedeeming: true);
+      return result;
+    } catch (error) {
+      state = state.copyWith(clearRedeeming: true, error: _message(error));
+      return null;
     }
   }
 
