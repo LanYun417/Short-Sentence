@@ -652,91 +652,111 @@ async function onExportData(): Promise<void> {
       <StudyHeatmap />
     </div>
 
-    <!-- 收藏与复习：低频的「回看 / 巩固」动作，收进「我的」做二级入口，
-         顶部导航只留核心四项（刷题 / 功能 / 排行榜 / 我的）。
-         别把排行榜 / 情景闯关 / 句子接龙再放回来：它们分别常驻导航 Tab 与「功能」页，
-         放这里只会重复。 -->
-    <NuxtLink
-      to="/favorites"
-      class="anim-in mt-5 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-sm ring-1 ring-slate-200/70 transition hover:ring-sky-300 dark:bg-slate-900 dark:ring-slate-800/80 dark:hover:ring-sky-500/40"
+    <!-- 快捷入口宫格：收藏 / 记录 / 复习 / 消息 / 反馈等二级入口统一收成图标宫格。
+         用宫格而非纵向整行列表——入口增加时只多一行，不会把「我的」页越拉越长。
+         移动端 4 列（8 项 = 2 行），宽屏 8 列（8 项 = 1 行）。 -->
+    <div
+      class="anim-in mt-5 rounded-2xl bg-white p-2 shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-slate-800/80"
       style="animation-delay: 90ms"
     >
-      <UIcon name="i-lucide-star" class="h-5 w-5 shrink-0 text-sky-500" />
-      <span class="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">我的收藏</span>
-      <UIcon name="i-lucide-chevron-right" class="h-4 w-4 shrink-0 text-slate-400" />
-    </NuxtLink>
+      <div class="grid grid-cols-4 gap-1 md:grid-cols-8">
+        <NuxtLink
+          to="/favorites"
+          class="group flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition hover:bg-slate-50 active:scale-95 dark:hover:bg-slate-800/60"
+        >
+          <span
+            class="grid h-9 w-9 place-items-center rounded-full bg-sky-50 text-sky-600 transition group-hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:group-hover:bg-sky-500/20"
+          >
+            <UIcon name="i-lucide-star" class="h-[18px] w-[18px]" />
+          </span>
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-300">我的收藏</span>
+        </NuxtLink>
 
-    <NuxtLink
-      to="/history"
-      class="anim-in mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-sm ring-1 ring-slate-200/70 transition hover:ring-sky-300 dark:bg-slate-900 dark:ring-slate-800/80 dark:hover:ring-sky-500/40"
-      style="animation-delay: 95ms"
-    >
-      <UIcon name="i-lucide-calendar" class="h-5 w-5 shrink-0 text-sky-500" />
-      <span class="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">学习记录</span>
-      <UIcon name="i-lucide-chevron-right" class="h-4 w-4 shrink-0 text-slate-400" />
-    </NuxtLink>
+        <NuxtLink
+          to="/history"
+          class="group flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition hover:bg-slate-50 active:scale-95 dark:hover:bg-slate-800/60"
+        >
+          <span
+            class="grid h-9 w-9 place-items-center rounded-full bg-sky-50 text-sky-600 transition group-hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:group-hover:bg-sky-500/20"
+          >
+            <UIcon name="i-lucide-calendar" class="h-[18px] w-[18px]" />
+          </span>
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-300">学习记录</span>
+        </NuxtLink>
 
-    <NuxtLink
-      to="/review"
-      class="anim-in mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-sm ring-1 ring-slate-200/70 transition hover:ring-sky-300 dark:bg-slate-900 dark:ring-slate-800/80 dark:hover:ring-sky-500/40"
-      style="animation-delay: 100ms"
-    >
-      <UIcon name="i-lucide-refresh-cw" class="h-5 w-5 shrink-0 text-sky-500" />
-      <span class="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">复习</span>
-      <UIcon name="i-lucide-chevron-right" class="h-4 w-4 shrink-0 text-slate-400" />
-    </NuxtLink>
+        <NuxtLink
+          to="/review"
+          class="group flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition hover:bg-slate-50 active:scale-95 dark:hover:bg-slate-800/60"
+        >
+          <span
+            class="grid h-9 w-9 place-items-center rounded-full bg-sky-50 text-sky-600 transition group-hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:group-hover:bg-sky-500/20"
+          >
+            <UIcon name="i-lucide-refresh-cw" class="h-[18px] w-[18px]" />
+          </span>
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-300">复习</span>
+        </NuxtLink>
 
-    <NuxtLink
-      to="/weakness"
-      class="anim-in mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-sm ring-1 ring-slate-200/70 transition hover:ring-sky-300 dark:bg-slate-900 dark:ring-slate-800/80 dark:hover:ring-sky-500/40"
-      style="animation-delay: 102ms"
-    >
-      <UIcon name="i-lucide-target" class="h-5 w-5 shrink-0 text-sky-500" />
-      <span class="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">弱点词根</span>
-      <UIcon name="i-lucide-chevron-right" class="h-4 w-4 shrink-0 text-slate-400" />
-    </NuxtLink>
+        <NuxtLink
+          to="/weakness"
+          class="group flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition hover:bg-slate-50 active:scale-95 dark:hover:bg-slate-800/60"
+        >
+          <span
+            class="grid h-9 w-9 place-items-center rounded-full bg-sky-50 text-sky-600 transition group-hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:group-hover:bg-sky-500/20"
+          >
+            <UIcon name="i-lucide-target" class="h-[18px] w-[18px]" />
+          </span>
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-300">弱点词根</span>
+        </NuxtLink>
 
-    <!-- 消息中心入口：未读红点来自服务端口径（SSR 预取，首屏即带） -->
-    <NuxtLink
-      to="/notices"
-      class="anim-in mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-sm ring-1 ring-slate-200/70 transition hover:ring-sky-300 dark:bg-slate-900 dark:ring-slate-800/80 dark:hover:ring-sky-500/40"
-      style="animation-delay: 105ms"
-    >
-      <UIcon name="i-lucide-bell" class="h-5 w-5 shrink-0 text-sky-500" />
-      <span class="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">消息中心</span>
-      <span
-        v-if="noticeUnread > 0"
-        class="inline-flex min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-semibold leading-5 text-white"
-      >
-        {{ noticeUnread > 99 ? '99+' : noticeUnread }}
-      </span>
-      <UIcon name="i-lucide-chevron-right" class="h-4 w-4 shrink-0 text-slate-400" />
-    </NuxtLink>
+        <!-- 消息中心：未读红点来自服务端口径（SSR 预取，首屏即带） -->
+        <NuxtLink
+          to="/notices"
+          class="group flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition hover:bg-slate-50 active:scale-95 dark:hover:bg-slate-800/60"
+        >
+          <span
+            class="relative grid h-9 w-9 place-items-center rounded-full bg-sky-50 text-sky-600 transition group-hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:group-hover:bg-sky-500/20"
+          >
+            <UIcon name="i-lucide-bell" class="h-[18px] w-[18px]" />
+            <span
+              v-if="noticeUnread > 0"
+              class="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white"
+            >
+              {{ noticeUnread > 9 ? '9+' : noticeUnread }}
+            </span>
+          </span>
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-300">消息中心</span>
+        </NuxtLink>
 
-    <!-- 意见反馈入口：提交建议与问题，并在同一页看到运营回复 -->
-    <NuxtLink
-      to="/feedback"
-      class="anim-in mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-sm ring-1 ring-slate-200/70 transition hover:ring-sky-300 dark:bg-slate-900 dark:ring-slate-800/80 dark:hover:ring-sky-500/40"
-      style="animation-delay: 110ms"
-    >
-      <UIcon name="i-lucide-message-square-text" class="h-5 w-5 shrink-0 text-sky-500" />
-      <span class="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">意见反馈</span>
-      <UIcon name="i-lucide-chevron-right" class="h-4 w-4 shrink-0 text-slate-400" />
-    </NuxtLink>
+        <!-- 意见反馈入口：提交建议与问题，并在同一页看到运营回复 -->
+        <NuxtLink
+          to="/feedback"
+          class="group flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition hover:bg-slate-50 active:scale-95 dark:hover:bg-slate-800/60"
+        >
+          <span
+            class="grid h-9 w-9 place-items-center rounded-full bg-sky-50 text-sky-600 transition group-hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:group-hover:bg-sky-500/20"
+          >
+            <UIcon name="i-lucide-message-square-text" class="h-[18px] w-[18px]" />
+          </span>
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-300">意见反馈</span>
+        </NuxtLink>
 
-    <!-- 句子投稿：投一句你喜欢的句子，审核通过后进「投稿精选」 -->
-    <NuxtLink
-      to="/submissions"
-      class="anim-in mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-sm ring-1 ring-slate-200/70 transition hover:ring-sky-300 dark:bg-slate-900 dark:ring-slate-800/80 dark:hover:ring-sky-500/40"
-      style="animation-delay: 115ms"
-    >
-      <UIcon name="i-lucide-pen-line" class="h-5 w-5 shrink-0 text-sky-500" />
-      <span class="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">句子投稿</span>
-      <UIcon name="i-lucide-chevron-right" class="h-4 w-4 shrink-0 text-slate-400" />
-    </NuxtLink>
+        <!-- 句子投稿：投一句你喜欢的句子，审核通过后进「投稿精选」 -->
+        <NuxtLink
+          to="/submissions"
+          class="group flex flex-col items-center gap-1.5 rounded-xl px-2 py-3 transition hover:bg-slate-50 active:scale-95 dark:hover:bg-slate-800/60"
+        >
+          <span
+            class="grid h-9 w-9 place-items-center rounded-full bg-sky-50 text-sky-600 transition group-hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:group-hover:bg-sky-500/20"
+          >
+            <UIcon name="i-lucide-pen-line" class="h-[18px] w-[18px]" />
+          </span>
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-300">句子投稿</span>
+        </NuxtLink>
 
-    <!-- 下载 App 入口：点击后取最新上架版本并提供安装包下载 -->
-    <AppDownloadEntry />
+        <!-- 下载 App：取最新上架版本并提供安装包下载 -->
+        <AppDownloadEntry />
+      </div>
+    </div>
 
     <!-- ============ 表单 Tabs ============ -->
     <section class="anim-in mt-5" style="animation-delay: 120ms">
