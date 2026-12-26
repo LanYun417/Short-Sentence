@@ -41,6 +41,7 @@ function buildService(count: number, error?: Error) {
     {} as never,
     {} as never,
     {} as never,
+    {} as never,
   );
   return { service, calls };
 }
@@ -113,6 +114,7 @@ describe('SentenceGenService.recoverStaleBatches', () => {
     };
     const service = new SentenceGenService(
       prisma as never,
+      {} as never,
       {} as never,
       {} as never,
       {} as never,

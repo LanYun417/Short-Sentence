@@ -38,7 +38,8 @@ import { normalizeGeneratedImage } from '../../common/ai/image-normalize.js';
 import { IMAGE_2D_HARD_STYLE } from '../../common/ai/image-style.js';
 import type { SentenceDraft } from '../../common/ai/ai.types.js';
 import { STAGE_COVER_STYLE_SUFFIX } from '../client/stage/stage-stories.js';
-import { COVER_GEN_LOG_TYPE, SENTENCE_STATUS } from './sentence.dto.js';
+import { ConfigService } from '../config/config.service.js';
+import { COVER_GEN_LOG_TYPE, SENTENCE_CONFIG_KEYS, SENTENCE_STATUS } from './sentence.dto.js';
 
 /**
  * 单批生题的最大条数。
@@ -198,7 +199,25 @@ export class SentenceGenService implements OnModuleInit {
     private readonly fileService: FileService,
     private readonly budget: AiBudgetService,
     private readonly aiSettings: AiSettingsService,
+    private readonly configService: ConfigService,
   ) {}
+
+  /**
+   * 读取每日定时生成目标题数（后台「参数管理」可改，缺失/非法回落环境变量）。
+   *
+   * DB 优先于环境变量：运营在后台把 `sentence.dailyTarget` 改成期望值后，
+   * 下次定时触发即生效，无需改服务器 `.env` 再重启。上限 10000 防止手滑填过大烧爆配额。
+   */
+  private async dailyTarget(): Promise<number> {
+    const row = await this.configService.getConfigData(SENTENCE_CONFIG_KEYS.dailyTarget);
+    const text = row?.configValue.trim() ?? '';
+    const fallback = config.sentence.dailyTarget;
+    if (!text) {
+      return fallback;
+    }
+    const value = Number(text);
+    return Number.isInteger(value) && value >= 1 && value <= 10000 ? value : fallback;
+  }
 
   /**
    * 启动补偿：把「配图已入库、却卡在 pending_image」的节日批次题恢复为 ready。
@@ -338,7 +357,7 @@ export class SentenceGenService implements OnModuleInit {
       data: {
         bizDate,
         categoryId: 0,
-        targetCount: config.sentence.dailyTarget,
+        targetCount: await this.dailyTarget(),
         triggerType: 'cron',
         status: 'pending',
       },
@@ -395,7 +414,7 @@ export class SentenceGenService implements OnModuleInit {
       // 复合唯一，取消的批次不删掉就再也建不了今天该分类的批次——给出可执行的提示
       throw AppException.conflict('今日批次已取消，请先在「生成批次」里删除它再重新生成');
     }
-    const target = Math.max(1, count ?? config.sentence.dailyTarget);
+    const target = Math.max(1, count ?? (await this.dailyTarget()));
     const task = existing
       ? await this.prisma.sentenceGenTask.update({
           where: { id: existing.id },

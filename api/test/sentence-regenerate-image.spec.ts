@@ -126,6 +126,7 @@ function buildService(
     fileService as never,
     {} as never,
     aiSettings,
+    {} as never,
   );
 }
 

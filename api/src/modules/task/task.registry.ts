@@ -183,7 +183,8 @@ export function buildTaskRegistry(): TaskRegistryItem[] {
       title: '短句题库生成',
       description:
         '批量生成英语短句题库：AI 生文（{textModel}）→ 场景配图（{imageModel}）→ 转 webp 入库。' +
-        '按当日目标题数补足，一天一批（当天已成功则跳过），支持断点续跑。',
+        '按当日目标题数补足，一天一批（当天已成功则跳过），支持断点续跑；' +
+        '目标题数可在「参数管理」的 sentence.dailyTarget 调整，保存后下次定时生效。',
       schedule: { kind: 'daily', hour: config.sentence.cronHour, minute: config.sentence.cronMinute },
       // 停用时不注册调度，但仍出现在管理端列表并标记「已停用」——运维看得到「有它但没跑」
       enabled: config.sentence.cronEnabled,

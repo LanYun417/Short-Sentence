@@ -105,6 +105,7 @@ function makeService(opts?: { reviewPass?: boolean }) {
         ],
       },
     } as never,
+    {} as never,
   );
   return { service, prisma, categories, sentenceGen, imageGen, fileService, files, logs };
 }

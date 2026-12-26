@@ -26,6 +26,15 @@ import {
  */
 export const COVER_GEN_LOG_TYPE = 'cover_gen';
 
+/**
+ * 题库生成相关的系统参数键（集中定义，避免读写两端各写一份字符串键而漂移）。
+ * 由后台「参数管理」维护，缺失/非法时回落 `config.sentence.dailyTarget` 环境变量。
+ */
+export const SENTENCE_CONFIG_KEYS = {
+  /** 每日定时生成目标题数（正整数，缺省 300） */
+  dailyTarget: 'sentence.dailyTarget',
+} as const;
+
 export const SENTENCE_STATUS = {
   PENDING_IMAGE: 'pending_image',
   READY: 'ready',

@@ -25,6 +25,7 @@ import { AiSettingsService } from '../src/common/ai/ai-settings.service.js';
 import { TextChatProvider } from '../src/common/ai/text-chat.provider.js';
 import { ImageGenApiProvider } from '../src/common/ai/image-gen.provider.js';
 import { SentenceGenService } from '../src/modules/sentence/sentence-gen.service.js';
+import { ConfigService } from '../src/modules/config/config.service.js';
 import { FilesService } from '../src/modules/files/files.service.js';
 
 /** 重新生成的目标题数。 */
@@ -59,6 +60,7 @@ async function main(): Promise<void> {
     new FileService(prisma),
     budget,
     aiSettings,
+    new ConfigService(prisma),
   );
 
   try {

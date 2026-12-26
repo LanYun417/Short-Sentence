@@ -23,6 +23,7 @@ import { hashPassword } from '../common/utils/utils.js';
 import { CHAIN_TOPIC_SEEDS } from '../modules/client/chain/chain-topics.js';
 import { IPA_PHONEME_SEEDS } from '../modules/client/ipa/ipa-seeds.js';
 import { AI_CONFIG_KEYS, LEGACY_AI_CONFIG_KEYS } from '../common/ai/ai.constants.js';
+import { SENTENCE_CONFIG_KEYS } from '../modules/sentence/sentence.dto.js';
 import { PrismaService } from './prisma.service.js';
 
 /** 日志上下文（种子各步骤共用）。 */
@@ -1697,6 +1698,13 @@ const CONFIG_SEEDS: ConfigSeed[] = [
     configKey: 'sys.mail.reminderEnabled',
     configValue: '1',
     remark: '每日学习提醒邮件总开关（1 开启 / 0 停用）；停用后不注册调度',
+  },
+  {
+    configName: '每日自动生成题数',
+    configKey: SENTENCE_CONFIG_KEYS.dailyTarget,
+    configValue: String(config.sentence.dailyTarget),
+    remark:
+      '每日 00:00 定时生成的目标题数（正整数，默认 300）；留空或非法回落 SENTENCE_DAILY_TARGET 环境变量，改完下次定时生效，无需重启',
   },
   {
     configName: '网站备案号（ICP）',

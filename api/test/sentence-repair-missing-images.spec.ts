@@ -46,6 +46,7 @@ function buildService(rows: Array<{ id: bigint; file_path: string | null }>) {
     {} as never,
     {} as never,
     aiSettings,
+    {} as never,
   );
   return { service, prisma };
 }
