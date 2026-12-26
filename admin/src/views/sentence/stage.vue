@@ -492,8 +492,8 @@ async function saveStory(): Promise<void> {
     ElMessage.warning('剧本、标题必填');
     return;
   }
-  if (form.minTurns < 1 || form.maxTurns < form.minTurns) {
-    ElMessage.warning('轮数需要 minTurns >= 1 且 maxTurns >= minTurns');
+  if (form.minTurns < 6 || form.minTurns > 12 || form.maxTurns < form.minTurns || form.maxTurns > 12) {
+    ElMessage.warning('每关固定 6~12 轮：minTurns / maxTurns 都需在 6~12 之间，且 maxTurns >= minTurns');
     return;
   }
   if (
@@ -1159,9 +1159,9 @@ onMounted(() => {
         </el-form-item>
         <el-form-item label="轮数">
           <span class="text-xs text-gray-500">通关需</span>
-          <el-input-number v-model="storyForm.minTurns" :min="1" :max="50" controls-position="right" class="mx-1" />
+          <el-input-number v-model="storyForm.minTurns" :min="6" :max="12" controls-position="right" class="mx-1" />
           <span class="text-xs text-gray-500">轮，上限</span>
-          <el-input-number v-model="storyForm.maxTurns" :min="1" :max="100" controls-position="right" class="mx-1" />
+          <el-input-number v-model="storyForm.maxTurns" :min="6" :max="12" controls-position="right" class="mx-1" />
           <span class="text-xs text-gray-500">轮 · 奖励</span>
           <el-input-number v-model="storyForm.rewardXp" :min="0" :max="10000" controls-position="right" class="mx-1" />
           <span class="text-xs text-gray-500">XP（旧版通关线</span>

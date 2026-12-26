@@ -27,8 +27,8 @@ const NEW_STORY = {
   userRole: '新入职的工程师',
   setting: '清晨的会议室，白板上写满了任务卡片。',
   goal: '用英语汇报昨天完成的进度和今天的计划',
-  minTurns: 4,
-  maxTurns: 10,
+  minTurns: 6,
+  maxTurns: 12,
   rewardXp: 30,
   roles: [{ nameEn: 'Alex', name: '组长 Alex', persona: '语速快但耐心', emoji: '🧑‍💼' }],
   opening: [
@@ -173,7 +173,7 @@ describe('关卡 CRUD（挂剧本）', () => {
     await expect(
       service.createStory({ ...NEW_STORY, opening: [{ speaker: 'Ghost', contentEn: 'Boo', contentZh: '呜' }] }),
     ).rejects.toMatchObject({ code: 400 });
-    await expect(service.createStory({ ...NEW_STORY, minTurns: 20, maxTurns: 5 })).rejects.toMatchObject({
+    await expect(service.createStory({ ...NEW_STORY, minTurns: 12, maxTurns: 6 })).rejects.toMatchObject({
       code: 400,
     });
   });

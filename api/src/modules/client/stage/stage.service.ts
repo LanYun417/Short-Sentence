@@ -409,7 +409,10 @@ export class StageService {
         const unlocked = previousCleared;
         const claimed = claimedSet.has(claimKey(userId, storyId));
         const turns = progress?.dialogueTurns ?? 0;
-        const progressPct = cleared ? 100 : Math.min(90, Math.round(((active?.turnCount ?? 0) / story.minTurns) * 100));
+        // 固定剧本以实际轮数为准（minTurns 只是 6~12 区间的下限，可能小于剧本总轮数）
+        const fixedRounds = Array.isArray(story.scriptRounds) ? story.scriptRounds.length : 0;
+        const totalRounds = fixedRounds || story.minTurns;
+        const progressPct = cleared ? 100 : Math.min(90, Math.round(((active?.turnCount ?? 0) / totalRounds) * 100));
 
         if (cleared) {
           clearedStages += 1;
@@ -794,9 +797,15 @@ export class StageService {
         throw AppException.badRequest(`开场白 speaker「${line.speaker}」不在出场角色里`);
       }
     }
-    if (input.minTurns < 1 || input.minTurns > 50) throw AppException.badRequest('minTurns 需在 1~50 之间');
-    if (input.maxTurns < input.minTurns || input.maxTurns > 100) {
-      throw AppException.badRequest('maxTurns 需 >= minTurns 且 <= 100');
+    if (input.minTurns < STAGE_MIN_ROUNDS || input.minTurns > STAGE_MAX_ROUNDS) {
+      throw AppException.badRequest(
+        `每关固定 ${STAGE_MIN_ROUNDS}~${STAGE_MAX_ROUNDS} 轮：minTurns 需在 ${STAGE_MIN_ROUNDS}~${STAGE_MAX_ROUNDS} 之间`,
+      );
+    }
+    if (input.maxTurns < input.minTurns || input.maxTurns > STAGE_MAX_ROUNDS) {
+      throw AppException.badRequest(
+        `每关固定 ${STAGE_MIN_ROUNDS}~${STAGE_MAX_ROUNDS} 轮：maxTurns 需 >= minTurns 且 <= ${STAGE_MAX_ROUNDS}`,
+      );
     }
     if (input.rewardXp < 0 || input.rewardXp > 10000) throw AppException.badRequest('rewardXp 需在 0~10000 之间');
     return {

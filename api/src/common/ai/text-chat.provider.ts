@@ -15,7 +15,13 @@ import { AiCallLogService } from './ai-call-log.service.js';
 import { AiBudgetService } from './ai-budget.service.js';
 import { AiSettingsService } from './ai-settings.service.js';
 import { resolveModel } from './ai-protocol.js';
-import { extractJson, validateStageRounds, type StageRound } from '../stage/stage-rounds.js';
+import {
+  STAGE_MAX_ROUNDS,
+  STAGE_MIN_ROUNDS,
+  extractJson,
+  validateStageRounds,
+  type StageRound,
+} from '../stage/stage-rounds.js';
 import { difficultyByLength } from '../sentence/sentence-level.js';
 import { type ApiFormat, buildChatRequest, normalizeApiFormat, parseChatResponse } from './ai-protocol.js';
 import {
@@ -173,8 +179,9 @@ export function parseStageStoryDraft(content: string): StageStoryDraft | null {
   }
   if (starterHints.length < 1) return null;
 
-  const minTurns = clampInt(raw.minTurns, 1, 50, 6);
-  const maxTurns = clampInt(raw.maxTurns, minTurns, 100, Math.min(100, minTurns * 2));
+  // 每关固定 6~12 轮（与固定选项剧本轮数一致），越界一律收口到区间内
+  const minTurns = clampInt(raw.minTurns, STAGE_MIN_ROUNDS, STAGE_MAX_ROUNDS, STAGE_MIN_ROUNDS);
+  const maxTurns = clampInt(raw.maxTurns, minTurns, STAGE_MAX_ROUNDS, STAGE_MAX_ROUNDS);
   const rewardXp = clampInt(raw.rewardXp, 0, 10000, 30);
 
   return { title, intro, outro, userRole, setting, goal, minTurns, maxTurns, rewardXp, roles, opening, starterHints };
@@ -1573,7 +1580,7 @@ export class TextChatProvider implements SentenceGenProvider {
       '5. userRole: who the USER plays, one short phrase (e.g. 「刚搬来的住户」).',
       '6. setting: 2~4 sentences describing time, place, atmosphere — this is fed to the dialogue model, be concrete.',
       '7. goal: ONE clear thing the user must accomplish in the conversation (what to ask/buy/decide), so the judge model can verify it.',
-      '8. minTurns 4~10, maxTurns = minTurns + 4~8 (hard cap). rewardXp 20~60.',
+      '8. Level length is FIXED at 6~12 rounds: set minTurns 6 and maxTurns 12. rewardXp 20~60.',
       '9. roles: 1~3 NPCs. nameEn is a short Western first name (used as speaker key). persona: 1~2 sentences in Chinese',
       '   (personality + speaking style). emoji: one emoji fitting the character.',
       "10. opening: 1~3 opening lines; every speaker MUST be one of the roles' nameEn. contentEn ends mid-thought so the user has something to reply to.",

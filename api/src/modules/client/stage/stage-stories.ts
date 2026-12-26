@@ -382,7 +382,7 @@ export const STAGE_STORIES: StageStory[] = [
     setting: '靠窗的两人桌，菜单没有图片，服务员在桌边等着点单。',
     goal: '点好两个人的菜，照顾对方的口味，并和服务员确认忌口',
     minTurns: 6,
-    maxTurns: 14,
+    maxTurns: 12,
     roles: [
       {
         nameEn: 'Marco',
@@ -421,8 +421,8 @@ export const STAGE_STORIES: StageStory[] = [
     userRole: '想认真谈一次的人',
     setting: '安静的客厅，两个人坐在沙发两端，手机都扣在桌上。',
     goal: '把自己的真实感受说清楚，并听完对方的回应',
-    minTurns: 8,
-    maxTurns: 14,
+    minTurns: 6,
+    maxTurns: 12,
     roles: [
       {
         nameEn: 'Chris',
@@ -492,8 +492,8 @@ export const STAGE_STORIES: StageStory[] = [
     userRole: '错过登机口的旅客',
     setting: '机场航站楼，广播不断，登机口临时变更，改签柜台前排着队。',
     goal: '问清改签方案和行李去向，重新订到当天能走的航班',
-    minTurns: 8,
-    maxTurns: 14,
+    minTurns: 6,
+    maxTurns: 12,
     roles: [
       {
         nameEn: 'Anna',
@@ -532,8 +532,8 @@ export const STAGE_STORIES: StageStory[] = [
     userRole: '喉咙痛了三天的病人',
     setting: '社区诊所诊室，医生边问边记录，前台在门外安排复诊。',
     goal: '描述清楚症状和持续时间，问清用药方法和复诊时间',
-    minTurns: 8,
-    maxTurns: 14,
+    minTurns: 6,
+    maxTurns: 12,
     roles: [
       {
         nameEn: 'Dr. Lee',
@@ -576,8 +576,8 @@ export const STAGE_STORIES: StageStory[] = [
     userRole: '第一次上团课的学员',
     setting: '健身房团课教室，音乐已经响了，学员各自铺开垫子。',
     goal: '向教练说明自己的水平，问清动作要点，坚持上完这节课',
-    minTurns: 8,
-    maxTurns: 14,
+    minTurns: 6,
+    maxTurns: 12,
     roles: [
       {
         nameEn: 'Zoe',

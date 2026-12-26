@@ -203,13 +203,13 @@ export class CreateStageStoryDto {
   goal!: string;
 
   @IsInt()
-  @Min(1)
-  @Max(50)
+  @Min(6)
+  @Max(12)
   minTurns!: number;
 
   @IsInt()
-  @Min(1)
-  @Max(100)
+  @Min(6)
+  @Max(12)
   maxTurns!: number;
 
   @IsOptional()
@@ -286,14 +286,14 @@ export class UpdateStageStoryDto {
 
   @IsOptional()
   @IsInt()
-  @Min(1)
-  @Max(50)
+  @Min(6)
+  @Max(12)
   minTurns?: number;
 
   @IsOptional()
   @IsInt()
-  @Min(1)
-  @Max(100)
+  @Min(6)
+  @Max(12)
   maxTurns?: number;
 
   @IsOptional()

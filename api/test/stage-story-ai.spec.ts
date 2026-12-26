@@ -80,8 +80,9 @@ describe('parseStageStoryDraft 解析', () => {
       roles: [{ nameEn: 'A', name: '甲', persona: 'x', emoji: '' }],
     };
     const draft = parseStageStoryDraft(JSON.stringify(wild));
-    expect(draft?.minTurns).toBe(50);
-    expect(draft?.maxTurns).toBe(50);
+    // 每关固定 6~12 轮：越界被收口到 12
+    expect(draft?.minTurns).toBe(12);
+    expect(draft?.maxTurns).toBe(12);
     expect(draft?.rewardXp).toBe(10000);
     expect(draft?.roles[0].emoji).toBe('🧑');
   });
