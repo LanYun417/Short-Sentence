@@ -107,7 +107,7 @@ let festivalNoticeTimer: ReturnType<typeof setTimeout> | 0 = 0;
 /** 挑一个节日 → 去刷题页并锁定该节日题库；0 题的空节日给行内提示不跳转。 */
 function openFestival(name: string, count: number): void {
   if (count <= 0) {
-    festivalNotice.value = `「${name}」题库暂未生成，后续会陆续补齐，先看看其他节日吧`;
+    festivalNotice.value = `「${name}」题库暂无题目，先看看其他节日吧`;
     clearTimeout(festivalNoticeTimer);
     festivalNoticeTimer = setTimeout(() => {
       festivalNotice.value = '';
@@ -542,7 +542,7 @@ onBeforeUnmount(() => {
                   <UIcon name="i-lucide-sparkles" class="h-4 w-4 shrink-0 opacity-90 drop-shadow-sm" />
                 </span>
                 <span class="relative text-[11px] opacity-90 drop-shadow-sm">{{
-                  item.count > 0 ? `${item.count} 题` : '待生成'
+                  item.count > 0 ? `${item.count} 题` : '暂无题目'
                 }}</span>
               </button>
             </div>
@@ -550,7 +550,7 @@ onBeforeUnmount(() => {
               v-else
               class="rounded-2xl bg-white px-4 py-6 text-center text-xs text-slate-400 shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-slate-800/80"
             >
-              节日题库正在准备中
+              节日题库暂无题目
             </p>
           </template>
         </section>

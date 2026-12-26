@@ -47,7 +47,7 @@ class _FestivalBankPageState extends ConsumerState<FestivalBankPage> {
     // 0 题的空节日只提示不跳转：题目由后台后续生成，别把用户带进空题库
     if (item.count <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('「${item.name}」题库暂未生成，稍后再来看看')),
+        SnackBar(content: Text('「${item.name}」题库暂无题目，先看看其他节日吧')),
       );
       return;
     }
@@ -299,7 +299,7 @@ class _FestivalGrid extends StatelessWidget {
                         ],
                       ),
                       Text(
-                        item.count > 0 ? '${item.count} 题' : '待生成',
+                        item.count > 0 ? '${item.count} 题' : '暂无题目',
                         style: const TextStyle(fontSize: 11, color: Colors.white70),
                       ),
                     ],
@@ -362,7 +362,7 @@ class _EmptyState extends StatelessWidget {
           Icon(Icons.calendar_month_outlined, size: 40, color: colors.inkFaint),
           const SizedBox(height: 12),
           Text(
-            '题库正在准备中',
+            '暂无题目',
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: colors.inkSoft),
           ),
           const SizedBox(height: 4),

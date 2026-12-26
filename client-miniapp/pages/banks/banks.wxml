@@ -43,7 +43,7 @@
         </view>
         <view class="fest-body">
           <text class="fest-name">{{item.name}}</text>
-          <text class="muted">{{item.date || '常年可刷'}} · {{item.count > 0 ? item.count + ' 题' : '待生成'}}</text>
+          <text class="muted">{{item.date || '常年可刷'}} · {{item.count > 0 ? item.count + ' 题' : '暂无题目'}}</text>
         </view>
         <text class="fest-arrow">›</text>
       </view>

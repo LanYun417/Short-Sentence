@@ -96,7 +96,7 @@ Page<BanksData, BanksCustom>({
     }
     const target = this.data.festivals.find((item) => item.name === name);
     if (!target || target.count <= 0) {
-      toast('该节日题库暂未生成，稍后再来看看');
+      toast('该节日题库暂无题目，先看看其他节日吧');
       return;
     }
     wx.navigateTo({ url: `/pages/practice/practice?festival=${encodeURIComponent(name)}` });
