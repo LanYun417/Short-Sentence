@@ -7,7 +7,7 @@
 import { fetchCategoryBanks, fetchFestivalBanks } from '../../services/learn';
 import type { CategoryBank, FestivalBank } from '../../services/types';
 import { isLoggedIn, sessionReady } from '../../utils/auth';
-import { showError } from '../../utils/feedback';
+import { showError, toast } from '../../utils/feedback';
 import { absoluteUrl } from '../../utils/format';
 import { goLogin } from '../../utils/nav';
 
@@ -88,10 +88,15 @@ Page<BanksData, BanksCustom>({
     wx.navigateTo({ url: `/pages/practice/practice?categoryId=${id}` });
   },
 
-  /** 按节日刷。 */
+  /** 按节日刷；0 题的空节日只提示不跳转（题目后续由后台生成）。 */
   onPickFestival(event: WechatMiniprogram.TouchEvent) {
     const name = String(event.currentTarget.dataset.name ?? '');
     if (!name) {
+      return;
+    }
+    const target = this.data.festivals.find((item) => item.name === name);
+    if (!target || target.count <= 0) {
+      toast('该节日题库暂未生成，稍后再来看看');
       return;
     }
     wx.navigateTo({ url: `/pages/practice/practice?festival=${encodeURIComponent(name)}` });

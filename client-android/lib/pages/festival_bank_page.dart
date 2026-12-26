@@ -43,8 +43,15 @@ class _FestivalBankPageState extends ConsumerState<FestivalBankPage> {
   }
 
   /// 挑一个节日：锁定该节日题库（后台抽题），同时切回刷题页继续刷。
-  void _pickFestival(String name) {
-    unawaited(ref.read(quizControllerProvider.notifier).setFestival(name));
+  void _pickFestival(FestivalBank item) {
+    // 0 题的空节日只提示不跳转：题目由后台后续生成，别把用户带进空题库
+    if (item.count <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('「${item.name}」题库暂未生成，稍后再来看看')),
+      );
+      return;
+    }
+    unawaited(ref.read(quizControllerProvider.notifier).setFestival(item.name));
     ref.read(shellControllerProvider.notifier).go(0);
   }
 
@@ -208,7 +215,7 @@ class _FestivalGrid extends StatelessWidget {
   const _FestivalGrid({required this.festivals, required this.onPick});
 
   final List<FestivalBank> festivals;
-  final ValueChanged<String> onPick;
+  final ValueChanged<FestivalBank> onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +237,7 @@ class _FestivalGrid extends StatelessWidget {
         final color = HSLColor.fromAHSL(1, ((month - 1) / 12) * 360, 0.72, 0.46).toColor();
         final cover = item.coverUrl;
         return PressScale(
-          onTap: () => onPick(item.name),
+          onTap: () => onPick(item),
           scale: 0.95,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(18),
@@ -292,7 +299,7 @@ class _FestivalGrid extends StatelessWidget {
                         ],
                       ),
                       Text(
-                        '${item.count} 题',
+                        item.count > 0 ? '${item.count} 题' : '待生成',
                         style: const TextStyle(fontSize: 11, color: Colors.white70),
                       ),
                     ],

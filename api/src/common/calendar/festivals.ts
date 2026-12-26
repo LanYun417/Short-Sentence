@@ -436,6 +436,30 @@ export function isFestivalName(name: string): boolean {
   return festivalNameSet().has(name);
 }
 
+/**
+ * 全部节日清单（中文名 + 英文名），与年份无关、按固定顺序去重。
+ *
+ * 用途：种子**自动创建全部节日分类**（即使题库暂无题目），保证用户端
+ * 「节日题库」常驻展示所有节日入口；农历节日从多年份表合并取全，不依赖
+ * 当年是否已补录。
+ */
+export function festivalCatalog(): Array<{ name: string; nameEn: string }> {
+  const map = new Map<string, string>();
+  for (const hit of Object.values(FIXED_FESTIVALS)) {
+    map.set(hit.name, hit.nameEn);
+  }
+  for (const item of FLOATING_FESTIVALS) {
+    map.set(item.hit.name, item.hit.nameEn);
+  }
+  map.set(QINGMING_FESTIVAL.name, QINGMING_FESTIVAL.nameEn);
+  for (const year of Object.values(LUNAR_FESTIVALS)) {
+    for (const hit of Object.values(year)) {
+      map.set(hit.name, hit.nameEn);
+    }
+  }
+  return Array.from(map, ([name, nameEn]) => ({ name, nameEn }));
+}
+
 /* ------------------------------ 全部节日清单 ------------------------------ */
 
 /** 某年可用的节日条目（含该年的公历日期）。 */

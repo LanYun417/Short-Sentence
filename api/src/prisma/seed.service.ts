@@ -24,6 +24,7 @@ import { CHAIN_TOPIC_SEEDS } from '../modules/client/chain/chain-topics.js';
 import { IPA_PHONEME_SEEDS } from '../modules/client/ipa/ipa-seeds.js';
 import { AI_CONFIG_KEYS, LEGACY_AI_CONFIG_KEYS } from '../common/ai/ai.constants.js';
 import { SENTENCE_CONFIG_KEYS } from '../modules/sentence/sentence.dto.js';
+import { festivalCatalog } from '../common/calendar/festivals.js';
 import { FILE_LIMIT_SEEDS, LOG_ROW_LIMITS, LOG_TABLES } from '../common/log/log-limits.js';
 import { PrismaService } from './prisma.service.js';
 
@@ -1918,6 +1919,7 @@ export async function runSeed(prisma: PrismaService): Promise<void> {
   await seedDict(prisma);
   await seedConfig(prisma);
   await seedSentenceCategories(prisma);
+  await seedFestivalCategories(prisma);
   await seedAchievements(prisma);
   await seedChainTopics(prisma);
   await seedIpaPhonemes(prisma);
@@ -1975,6 +1977,36 @@ async function seedSentenceCategories(prisma: PrismaService): Promise<void> {
     }
   }
   logger.log(`短句分类数据完成，共 ${SENTENCE_CATEGORY_SEEDS.length} 个（新建 ${created} 个）`);
+}
+
+/**
+ * 写入节日题库分类（幂等：按 name 去重）。
+ *
+ * 全部节日都预先建出分类，**哪怕题库里暂时一道题都没有**——这样用户端「节日题库」
+ * 能常驻展示完整年度清单，题目由后续的「生成全部节日题库」或定时任务逐步补齐。
+ * 字段与 `SentenceGenService.ensureFestivalCategory` 保持一致（icon=null、sort=999），
+ * 已存在（含历史生成创建）的分类不覆盖。
+ */
+async function seedFestivalCategories(prisma: PrismaService): Promise<void> {
+  let created = 0;
+  const catalog = festivalCatalog();
+  for (const item of catalog) {
+    const existing = await prisma.sentenceCategory.findFirst({ where: { name: item.name }, select: { id: true } });
+    if (!existing) {
+      await prisma.sentenceCategory.create({
+        data: {
+          name: item.name,
+          nameEn: item.nameEn || null,
+          icon: null,
+          // 排在普通场景分类之后：管理端一眼能看出这是节日题库
+          sort: 999,
+          status: Status.ENABLED,
+        },
+      });
+      created += 1;
+    }
+  }
+  logger.log(`节日分类数据完成，共 ${catalog.length} 个（新建 ${created} 个）`);
 }
 
 /* --------------------------------- 接龙主题种子 -------------------------------- */

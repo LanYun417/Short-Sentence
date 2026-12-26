@@ -3,7 +3,12 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { allFestivalsOf, festivalCoverPromptOf, festivalEntryOf } from '../src/common/calendar/festivals.js';
+import {
+  allFestivalsOf,
+  festivalCatalog,
+  festivalCoverPromptOf,
+  festivalEntryOf,
+} from '../src/common/calendar/festivals.js';
 
 /**
  * 全量节日清单：节日题库要**一次性铺满全年**，用户端随时能看到所有节日并专门刷题。
@@ -145,5 +150,41 @@ describe('festivalCoverPromptOf（节日封面提示词）', () => {
 
   it('未知节日返回 null（不猜提示词）', () => {
     expect(festivalCoverPromptOf('不存在的节日')).toBeNull();
+  });
+});
+
+describe('festivalCatalog（种子创建节日分类的全量目录）', () => {
+  it('返回全部 21 个节日且无重复，含公历 / 浮动 / 农历 / 清明', () => {
+    const catalog = festivalCatalog();
+    const names = catalog.map((item) => item.name);
+    expect(names.length).toBe(21);
+    expect(new Set(names).size).toBe(21);
+    for (const required of [
+      '元旦',
+      '春节',
+      '元宵节',
+      '端午节',
+      '中秋节',
+      '重阳节',
+      '母亲节',
+      '清明节',
+      '平安夜',
+      '跨年夜',
+    ]) {
+      expect(names).toContain(required);
+    }
+    for (const item of catalog) {
+      expect(item.nameEn.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('与当年 allFestivalsOf 的名字集合一致（含 2026 已补录的农历）', () => {
+    const catalogNames = festivalCatalog()
+      .map((item) => item.name)
+      .sort();
+    const yearNames = allFestivalsOf(2026)
+      .map((item) => item.name)
+      .sort();
+    expect(catalogNames).toEqual(yearNames);
   });
 });

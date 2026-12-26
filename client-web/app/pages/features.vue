@@ -100,8 +100,20 @@ function openCategory(id: number): void {
   void navigateTo({ path: '/', query: { category: String(id) } });
 }
 
-/** 挑一个节日 → 去刷题页并锁定该节日题库。 */
-function openFestival(name: string): void {
+/** 空节日提示（该节日题库尚未生成时显示在节日区顶部，替代跳转到空题库）。 */
+const festivalNotice = ref('');
+let festivalNoticeTimer: ReturnType<typeof setTimeout> | 0 = 0;
+
+/** 挑一个节日 → 去刷题页并锁定该节日题库；0 题的空节日给行内提示不跳转。 */
+function openFestival(name: string, count: number): void {
+  if (count <= 0) {
+    festivalNotice.value = `「${name}」题库暂未生成，后续会陆续补齐，先看看其他节日吧`;
+    clearTimeout(festivalNoticeTimer);
+    festivalNoticeTimer = setTimeout(() => {
+      festivalNotice.value = '';
+    }, 4000);
+    return;
+  }
   void navigateTo({ path: '/', query: { festival: name } });
 }
 
@@ -492,44 +504,55 @@ onBeforeUnmount(() => {
               class="h-20 animate-pulse rounded-2xl bg-slate-200/70 dark:bg-slate-800/70"
             />
           </div>
-          <div v-else-if="festivals.length" class="grid grid-cols-2 gap-2.5 md:grid-cols-3">
-            <button
-              v-for="item in festivals"
-              :key="item.name"
-              type="button"
-              class="group relative flex h-24 flex-col justify-end overflow-hidden rounded-2xl p-3 text-left text-white shadow-sm transition active:scale-95"
-              :style="{
-                backgroundColor: `hsl(${festivalHue(item.date)} 72% 46%)`,
-              }"
-              @click="openFestival(item.name)"
+          <template v-else>
+            <p
+              v-if="festivalNotice"
+              class="anim-in mb-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
             >
-              <!-- 封面：取该节日题库一张已生成插画当封面；加载失败/无封面时露出底色 -->
-              <img
-                v-if="item.coverUrl"
-                :src="item.coverUrl"
-                :alt="`${item.name}封面`"
-                class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                loading="lazy"
-                @error="(e: Event) => ((e.target as HTMLImageElement).style.display = 'none')"
-              />
-              <!-- 底部渐变遮罩：保证名称/题数在任意封面上都清晰可读 -->
-              <span
-                class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent"
-                aria-hidden="true"
-              />
-              <span class="relative flex items-start justify-between gap-1">
-                <span class="text-sm font-semibold drop-shadow-sm">{{ item.name }}</span>
-                <UIcon name="i-lucide-sparkles" class="h-4 w-4 shrink-0 opacity-90 drop-shadow-sm" />
-              </span>
-              <span class="relative text-[11px] opacity-90 drop-shadow-sm">{{ item.count }} 题</span>
-            </button>
-          </div>
-          <p
-            v-else
-            class="rounded-2xl bg-white px-4 py-6 text-center text-xs text-slate-400 shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-slate-800/80"
-          >
-            节日题库正在准备中
-          </p>
+              {{ festivalNotice }}
+            </p>
+            <div v-if="festivals.length" class="grid grid-cols-2 gap-2.5 md:grid-cols-3">
+              <button
+                v-for="item in festivals"
+                :key="item.name"
+                type="button"
+                class="group relative flex h-24 flex-col justify-end overflow-hidden rounded-2xl p-3 text-left text-white shadow-sm transition active:scale-95"
+                :class="item.count <= 0 && 'opacity-80'"
+                :style="{
+                  backgroundColor: `hsl(${festivalHue(item.date)} 72% 46%)`,
+                }"
+                @click="openFestival(item.name, item.count)"
+              >
+                <!-- 封面：取该节日题库一张已生成插画当封面；加载失败/无封面时露出底色 -->
+                <img
+                  v-if="item.coverUrl"
+                  :src="item.coverUrl"
+                  :alt="`${item.name}封面`"
+                  class="absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                  loading="lazy"
+                  @error="(e: Event) => ((e.target as HTMLImageElement).style.display = 'none')"
+                />
+                <!-- 底部渐变遮罩：保证名称/题数在任意封面上都清晰可读 -->
+                <span
+                  class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent"
+                  aria-hidden="true"
+                />
+                <span class="relative flex items-start justify-between gap-1">
+                  <span class="text-sm font-semibold drop-shadow-sm">{{ item.name }}</span>
+                  <UIcon name="i-lucide-sparkles" class="h-4 w-4 shrink-0 opacity-90 drop-shadow-sm" />
+                </span>
+                <span class="relative text-[11px] opacity-90 drop-shadow-sm">{{
+                  item.count > 0 ? `${item.count} 题` : '待生成'
+                }}</span>
+              </button>
+            </div>
+            <p
+              v-else
+              class="rounded-2xl bg-white px-4 py-6 text-center text-xs text-slate-400 shadow-sm ring-1 ring-slate-200/70 dark:bg-slate-900 dark:ring-slate-800/80"
+            >
+              节日题库正在准备中
+            </p>
+          </template>
         </section>
       </template>
 

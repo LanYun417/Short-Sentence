@@ -22,6 +22,7 @@ import { CheckinService } from '../checkin/checkin.service.js';
 import { GamifyService, XP_RULES } from '../gamify/gamify.service.js';
 import { PointsService } from '../../../common/points/points.service.js';
 import { StageService } from '../stage/stage.service.js';
+import { allFestivalsOf, festivalCatalog } from '../../../common/calendar/festivals.js';
 import { AnswerBossDto, AnswerSentenceDto, type AnswerMode } from './dto.js';
 
 /**
@@ -743,14 +744,15 @@ export class QuestionsService {
   }
 
   /**
-   * 当前有题的节日题库（按节日日期倒序）。
-   * 只统计「就绪且未退场」的题——退场旧题不会出现在列表里。
+   * 节日题库列表（按本年公历日期升序）。
+   *
+   * 以日历清单（`festivalCatalog()`）为基准返回**全部节日**：即使某节日题库
+   * 暂时 0 道可用题也保留入口（用户端显示「待生成」，题目可由后台后续补齐）。
+   * `date` 取当年 `allFestivalsOf(year)` 的公历日期；某年农历未补录时该节日
+   * `date=null` 排到最后（宁缺勿错）。题数仍只统计「真正可抽」的有图题：
+   * 除数据库条件外，还必须校验配图文件在磁盘上确实存在（磁盘文件存在性 SQL 判断不了，故内存过滤）。
    */
   async listFestivals(): Promise<FestivalBank[]> {
-    // 题数按「真正可抽」统计：除数据库条件外，还必须校验配图文件在磁盘上确实存在。
-    // 只按 imageFileId>0 分组会把「sys_file 记录在、磁盘文件已丢失」的题算进去：
-    // 列表显示有 90 题，点进去 buildChecked 逐题跳过、最终 404「题库暂无可用题目」
-    // （曾出现 13 个节日题库全部为空却仍展示在列表里的情况）。磁盘文件存在性 SQL 判断不了，故内存过滤。
     const rows = await this.prisma.$queryRaw<
       Array<{
         festivalName: string | null;
@@ -765,22 +767,16 @@ export class QuestionsService {
       JOIN sys_file f ON f.id = s.image_file_id
       WHERE s.status = 'ready' AND s.retired_at IS NULL AND s.image_file_id > 0 AND s.festival_name IS NOT NULL
     `;
-    const bankMap = new Map<string, { count: number; date: string | null; coverFileId: number }>();
+    const bankMap = new Map<string, { count: number; coverFileId: number }>();
     for (const row of rows) {
       const name = row.festivalName ?? '';
       if (!name || !row.filePath || !existsSync(resolve(config.rootDir, row.filePath))) {
         continue;
       }
       const fileId = Number(row.imageFileId);
-      const rawDate = row.festivalDate;
-      const date = rawDate
-        ? rawDate instanceof Date
-          ? rawDate.toISOString().slice(0, 10)
-          : String(rawDate).slice(0, 10)
-        : null;
       const current = bankMap.get(name);
       if (!current) {
-        bankMap.set(name, { count: 1, date, coverFileId: fileId });
+        bankMap.set(name, { count: 1, coverFileId: fileId });
         continue;
       }
       current.count += 1;
@@ -788,19 +784,33 @@ export class QuestionsService {
       if (fileId < current.coverFileId) {
         current.coverFileId = fileId;
       }
-      if (date && (!current.date || date > current.date)) {
-        current.date = date;
-      }
     }
+
+    // 全年节日清单：日历目录保底齐全；本年 `allFestivalsOf` 提供公历日期。
+    const year = new Date().getFullYear();
+    const dateByName = new Map(allFestivalsOf(year).map((entry) => [entry.name, entry.date]));
+    const names = Array.from(new Set([...festivalCatalog().map((item) => item.name), ...dateByName.keys()]));
     const coverFileIds = new Map<string, number>();
-    const banks: FestivalBank[] = Array.from(bankMap.entries())
-      .map(([name, item]) => {
-        coverFileIds.set(name, item.coverFileId);
-        return { name, count: item.count, date: item.date, coverUrl: null as string | null };
+    const banks: FestivalBank[] = names
+      .map((name) => {
+        const item = bankMap.get(name);
+        if (item) {
+          coverFileIds.set(name, item.coverFileId);
+        }
+        return {
+          name,
+          count: item?.count ?? 0,
+          date: dateByName.get(name) ?? null,
+          coverUrl: null as string | null,
+        };
       })
-      // 按节日日期**升序**（元旦 → 跨年夜）：用户端当时间轴看，
-      // 而不是从年底倒着排。同一节日跨年重新生成时日期会更新，顺序仍稳定。
-      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || a.name.localeCompare(b.name));
+      // 按节日日期**升序**（元旦 → 跨年夜）：用户端当时间轴看；无日期（农历未补录）排最后
+      .sort((a, b) => {
+        if (a.date && b.date) return a.date.localeCompare(b.date);
+        if (a.date) return -1;
+        if (b.date) return 1;
+        return a.name.localeCompare(b.name);
+      });
 
     // 封面优先用**节日专属封面**：为该节日单独生成的标志性主视觉，挂在节日分类上
     // （见 SentenceGenService.generateFestivalCover）。
