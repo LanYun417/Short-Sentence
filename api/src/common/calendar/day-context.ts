@@ -7,8 +7,14 @@
  * 且优先级需要明确（节日 > 节气：节日的文化指向更强，用户期待更具体）。
  * 把判定收在一处，生成侧只关心「今天是什么语境」，不必知道底层规则。
  */
-import { QINGMING_FESTIVAL, festivalOf, type FestivalHit } from './festivals.js';
+import { QINGMING_FESTIVAL, WINTER_SOLSTICE_FESTIVAL, festivalOf, type FestivalHit } from './festivals.js';
 import { solarTermOf } from './solar-terms.js';
+
+/** 既是节气又是节日的节点（按节气名索引）。 */
+const SOLAR_TERM_FESTIVALS: Readonly<Record<string, FestivalHit>> = {
+  清明: QINGMING_FESTIVAL,
+  冬至: WINTER_SOLSTICE_FESTIVAL,
+};
 
 /** 日期语境类型。 */
 export type DayContextKind = 'festival' | 'solar-term' | 'ordinary';
@@ -126,14 +132,15 @@ export function dayContextOf(date: Date): DayContext {
 
   const term = solarTermOf(date);
   if (term) {
-    // 清明是唯一「既是节气又是节日」的：日期由节气算法给出，
-    // 但语义按节日处理（四大传统节日 + 法定假日）。
-    if (term.name === '清明') {
+    // 既是节气又是节日的节点（清明 / 冬至）：日期由节气算法给出，
+    // 但语义按节日处理，避免退化成普通节气。
+    const festivalOfTerm = SOLAR_TERM_FESTIVALS[term.name];
+    if (festivalOfTerm) {
       return {
         kind: 'festival',
-        name: QINGMING_FESTIVAL.name,
-        nameEn: QINGMING_FESTIVAL.nameEn,
-        styleHint: QINGMING_FESTIVAL.styleHint,
+        name: festivalOfTerm.name,
+        nameEn: festivalOfTerm.nameEn,
+        styleHint: festivalOfTerm.styleHint,
         date: key,
       };
     }

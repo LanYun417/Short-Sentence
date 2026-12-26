@@ -96,6 +96,13 @@ describe('日期语境（节日 > 节气 > 普通日）', () => {
     expect(context.name).toBe('清明节');
   });
 
+  it('冬至既是节气又是节日：2026-12-22 按节日走', () => {
+    const context = dayContextOf(parseDateKey('2026-12-22'));
+    expect(context.kind).toBe('festival');
+    expect(context.name).toBe('冬至');
+    expect(context.nameEn).toBe('Winter Solstice');
+  });
+
   it('纯节气日走 solar-term 并带风格提示', () => {
     const context = dayContextOf(parseDateKey('2026-10-23'));
     expect(context.kind).toBe('solar-term');

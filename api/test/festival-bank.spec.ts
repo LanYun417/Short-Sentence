@@ -154,11 +154,11 @@ describe('festivalCoverPromptOf（节日封面提示词）', () => {
 });
 
 describe('festivalCatalog（种子创建节日分类的全量目录）', () => {
-  it('返回全部 21 个节日且无重复，含公历 / 浮动 / 农历 / 清明', () => {
+  it('返回全部 22 个节日且无重复，含公历 / 浮动 / 农历 / 清明 / 冬至', () => {
     const catalog = festivalCatalog();
     const names = catalog.map((item) => item.name);
-    expect(names.length).toBe(21);
-    expect(new Set(names).size).toBe(21);
+    expect(names.length).toBe(22);
+    expect(new Set(names).size).toBe(22);
     for (const required of [
       '元旦',
       '春节',
@@ -168,6 +168,7 @@ describe('festivalCatalog（种子创建节日分类的全量目录）', () => {
       '重阳节',
       '母亲节',
       '清明节',
+      '冬至',
       '平安夜',
       '跨年夜',
     ]) {

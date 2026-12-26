@@ -187,6 +187,20 @@ export const QINGMING_FESTIVAL: FestivalHit = {
 };
 
 /**
+ * 冬至：**既是节气又是节日**（「冬至大如年」的传统节点）。
+ *
+ * 与清明同理：日期由节气算法给出（每年 12/21 或 12/22），不能放进固定日期表；
+ * 语义按节日处理，避免用户端节日题库缺掉这个最重要的冬令节日。
+ */
+export const WINTER_SOLSTICE_FESTIVAL: FestivalHit = {
+  name: '冬至',
+  nameEn: 'Winter Solstice',
+  kind: 'cn-traditional',
+  styleHint:
+    'the shortest day: a steaming bowl of dumplings and a bowl of tangyuan on a wooden table, warm lamp against early dusk, frost on the window, cream and amber palette',
+};
+
+/**
  * 农历节日的公历日期表（按年维护）。
  *
  * **数据可靠性说明**：农历节日无法用简单公式算出，必须依赖农历数据。
@@ -332,6 +346,7 @@ const FESTIVAL_COVER_PROMPTS: Readonly<Record<string, string>> = {
     'mid-autumn festival: a huge full moon above tiled rooftops, a table with mooncakes and a tea set, glowing paper lanterns, warm amber and deep blue palette',
   重阳节:
     'double ninth festival: blooming chrysanthemums on a stone table with a teapot and cups, a golden autumn hillside path in the distance, deep green and golden palette',
+  冬至: 'winter solstice: a steaming bowl of dumplings and a bowl of sweet tangyuan on a wooden table, a warm glowing lamp by a frosted window, a sprig of plum blossom in a vase, cream and warm amber palette',
 };
 
 /**
@@ -406,7 +421,7 @@ export function lunarFestivalYears(): number[] {
 let festivalNameCache: Set<string> | null = null;
 
 /**
- * 全部节日名（公历固定 + 浮动 + 农历 + 清明）。
+ * 全部节日名（公历固定 + 浮动 + 农历 + 清明 + 冬至）。
  *
  * 用途：节日题库会给每个节日建一个场景分类（如「春节」），
  * 日常生题的主题必须把这些分类排除掉，否则一年四季都在出节日题。
@@ -426,6 +441,7 @@ export function festivalNameSet(): Set<string> {
       }
     }
     names.add(QINGMING_FESTIVAL.name);
+    names.add(WINTER_SOLSTICE_FESTIVAL.name);
     festivalNameCache = names;
   }
   return festivalNameCache;
@@ -452,6 +468,7 @@ export function festivalCatalog(): Array<{ name: string; nameEn: string }> {
     map.set(item.hit.name, item.hit.nameEn);
   }
   map.set(QINGMING_FESTIVAL.name, QINGMING_FESTIVAL.nameEn);
+  map.set(WINTER_SOLSTICE_FESTIVAL.name, WINTER_SOLSTICE_FESTIVAL.nameEn);
   for (const year of Object.values(LUNAR_FESTIVALS)) {
     for (const hit of Object.values(year)) {
       map.set(hit.name, hit.nameEn);
@@ -478,6 +495,9 @@ export interface FestivalEntry {
 
 /** 清明在节气表里的下标（SOLAR_TERM_NAMES：0 小寒 … 6 清明）。 */
 const QINGMING_SOLAR_TERM_INDEX = 6;
+
+/** 冬至在节气表里的下标（SOLAR_TERM_NAMES：... 23 冬至）。 */
+const WINTER_SOLSTICE_SOLAR_TERM_INDEX = 23;
 
 /** Date → YYYY-MM-DD（本地时区）。 */
 function formatDateKey(date: Date): string {
@@ -512,7 +532,7 @@ function floatingFestivalDate(year: number, item: FloatingFestival): Date | null
  * - 公历固定节日（月/日固定，永远可靠）；
  * - 浮动公历节日（某月第 n 个周几，按规则正算）；
  * - 农历节日（**仅当该年已补录**；缺表则跳过，宁缺勿错，不猜日期）；
- * - 清明（日期由节气算法给出，语义按节日处理）。
+ * - 清明 / 冬至（日期由节气算法给出，语义按节日处理）。
  *
  * 结果按公历日期升序（元旦 → 跨年夜），前端按顺序展示即时间轴。
  */
@@ -542,6 +562,12 @@ export function allFestivalsOf(year: number): FestivalEntry[] {
   entries.push({
     ...QINGMING_FESTIVAL,
     date: formatDateKey(solarTermDate(year, QINGMING_SOLAR_TERM_INDEX)),
+  });
+
+  // 5) 冬至：日期由节气算法给出（每年 12/21 或 12/22），语义按节日处理
+  entries.push({
+    ...WINTER_SOLSTICE_FESTIVAL,
+    date: formatDateKey(solarTermDate(year, WINTER_SOLSTICE_SOLAR_TERM_INDEX)),
   });
 
   return entries.sort((a, b) => a.date.localeCompare(b.date));
