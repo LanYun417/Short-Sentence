@@ -139,9 +139,9 @@ class _QuizPageState extends ConsumerState<QuizPage>
       return;
     }
     final mode = ref.read(quizControllerProvider).mode;
-    final answer = mode == AnswerMode.assemble
-        ? _picked.join(' ')
-        : _answerController.text;
+    final pickedMode =
+        mode == AnswerMode.assemble || mode == AnswerMode.listenAssemble;
+    final answer = pickedMode ? _picked.join(' ') : _answerController.text;
     if (isBlankAnswer(answer)) {
       return;
     }
@@ -413,6 +413,7 @@ class _QuizPageState extends ConsumerState<QuizPage>
                   }
                 }),
                 onSubmit: _submit,
+                onChangeMode: _changeMode,
                 error: state.error,
               ),
               backBuilder: (_) {
@@ -473,11 +474,11 @@ class _QuizPageState extends ConsumerState<QuizPage>
                 width: 232,
                 height: 40,
                 child: SegmentedControl<AnswerMode>(
-                  value: state.mode,
-                  onChanged: (mode) {
-                    _scrollToTop();
-                    ref.read(quizControllerProvider.notifier).setMode(mode);
-                  },
+                  // 盲听选词归到「盲听」档：顶栏只分三档，作答方式在盲听块内切换
+                  value: state.mode == AnswerMode.listenAssemble
+                      ? AnswerMode.listen
+                      : state.mode,
+                  onChanged: _changeMode,
                   height: 40,
                   segments: const <Segment<AnswerMode>>[
                     Segment<AnswerMode>(
@@ -503,6 +504,12 @@ class _QuizPageState extends ConsumerState<QuizPage>
         ),
       ],
     );
+  }
+
+  /// 切作答模式（顶栏三档 + 盲听块内的「输入 / 选词」共用）：只改本地偏好，不重抽题。
+  void _changeMode(AnswerMode mode) {
+    _scrollToTop();
+    ref.read(quizControllerProvider.notifier).setMode(mode);
   }
 
   void _pickWord(String word) {
@@ -1420,6 +1427,7 @@ class _FrontFace extends StatelessWidget {
     required this.onUndoPick,
     required this.onRemovePick,
     required this.onSubmit,
+    required this.onChangeMode,
     this.refreshing = false,
     this.error,
   });
@@ -1441,14 +1449,20 @@ class _FrontFace extends StatelessWidget {
   /// 点已选词块任意一个即可移除（不必只从末尾撤）。
   final ValueChanged<int> onRemovePick;
   final VoidCallback onSubmit;
+
+  /// 盲听块内的「输入 / 选词」作答方式切换（复用页面 _changeMode）。
+  final ValueChanged<AnswerMode> onChangeMode;
   final String? error;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = context.colors;
-    final assemble = mode == AnswerMode.assemble && question.words != null;
-    final listen = mode == AnswerMode.listen;
+    final pickedMode =
+        mode == AnswerMode.assemble || mode == AnswerMode.listenAssemble;
+    final assemble = pickedMode && question.words != null;
+    final listen =
+        mode == AnswerMode.listen || mode == AnswerMode.listenAssemble;
 
     return _CardFace(
       child: Column(
@@ -1501,11 +1515,13 @@ class _FrontFace extends StatelessWidget {
 
           // 题干：居中大字，不加底框（更干净，也让配图成为视觉主体）
           if (listen)
-            // 盲听模式：题干只靠听——播放按钮 + 提示，不给中文释义
+            // 盲听模式：题干只靠听——播放按钮 + 作答方式切换（输入 / 选词）+ 提示，不给中文释义
             Column(
               children: <Widget>[
                 Text(
-                  '先听发音，再写出英文',
+                  mode == AnswerMode.listenAssemble
+                      ? '先听发音，再选出英文'
+                      : '先听发音，再写出英文',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colors.inkSoft,
@@ -1514,6 +1530,24 @@ class _FrontFace extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 SentenceTtsButton(text: question.ttsText, lang: 'en-US'),
+                const SizedBox(height: 10),
+                // 盲听作答方式：输入（默写）/ 选词（点词块拼句，经验略低，界面不提示差异）
+                SizedBox(
+                  width: 140,
+                  height: 34,
+                  child: SegmentedControl<AnswerMode>(
+                    value: mode == AnswerMode.listenAssemble
+                        ? AnswerMode.listenAssemble
+                        : AnswerMode.listen,
+                    onChanged: onChangeMode,
+                    height: 34,
+                    segments: const <Segment<AnswerMode>>[
+                      Segment<AnswerMode>(value: AnswerMode.listen, label: '输入'),
+                      Segment<AnswerMode>(
+                          value: AnswerMode.listenAssemble, label: '选词'),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   '实在想不出？切回「默写」即可看题干',

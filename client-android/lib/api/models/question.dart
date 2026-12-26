@@ -30,7 +30,10 @@ enum AnswerMode {
   assemble('assemble'),
 
   /// 盲听（不显示中文题干，先听发音再写出整句——与同类闪卡最大的差异点）
-  listen('listen');
+  listen('listen'),
+
+  /// 盲听选词（不显示中文题干，听发音后点选词块拼句；经验低于盲听默写）
+  listenAssemble('listen_assemble');
 
   const AnswerMode(this.value);
 

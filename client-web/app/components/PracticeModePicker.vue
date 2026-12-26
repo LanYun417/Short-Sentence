@@ -12,9 +12,12 @@ import { ANSWER_MODES, type AnswerMode } from '~/composables/useQuestionSession'
 
 const model = defineModel<AnswerMode>({ required: true });
 
+/** 分段控件里高亮的档位：listen_assemble 属于盲听档（作答方式在盲听块内切换）。 */
+const activeValue = computed(() => (model.value === 'listen_assemble' ? 'listen' : model.value));
+
 /** 当前档位下标（取值异常时兜底到第一档）。 */
 const activeIndex = computed(() => {
-  const index = ANSWER_MODES.findIndex((item) => item.value === model.value);
+  const index = ANSWER_MODES.findIndex((item) => item.value === activeValue.value);
   return index < 0 ? 0 : index;
 });
 </script>
@@ -39,12 +42,12 @@ const activeIndex = computed(() => {
       :key="item.value"
       type="button"
       role="radio"
-      :aria-checked="model === item.value"
+      :aria-checked="activeValue === item.value"
       :aria-label="`作答方式：${item.label}`"
       :title="`作答方式：${item.label}`"
       class="relative z-10 flex items-center justify-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium transition-colors duration-300"
       :class="
-        model === item.value
+        activeValue === item.value
           ? 'text-white'
           : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
       "

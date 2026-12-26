@@ -259,6 +259,69 @@ void main() {
     expect(find.text('撤销'), findsOneWidget);
   });
 
+  testWidgets('盲听选词展示发音与候选词块，且不泄露中文题干', (tester) async {
+    await _pump(
+      tester,
+      QuizState(
+        question: Question.fromJson(const <String, dynamic>{
+          'sentenceId': 2,
+          'translationZh': '测试',
+          'source': 'new',
+          'ttsText': 'I will call you',
+          'words': <String>['call', 'you', 'I'],
+        }),
+        phase: QuizPhase.answering,
+        mode: AnswerMode.listenAssemble,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('call'), findsOneWidget);
+    expect(find.text('选词'), findsOneWidget);
+    // 盲听下不给中文题干（图也已隐藏），否则听辨退化成看词拼词
+    expect(find.text('测试'), findsNothing);
+    expect(find.text('先听发音，再选出英文'), findsOneWidget);
+  });
+
+  testWidgets('盲听块内点「选词」切到盲听选词，点「输入」切回默写', (tester) async {
+    final container = await _pump(
+      tester,
+      QuizState(
+        question: Question.fromJson(const <String, dynamic>{
+          'sentenceId': 2,
+          'translationZh': '测试',
+          'source': 'new',
+          'words': <String>['call', 'you', 'I'],
+        }),
+        phase: QuizPhase.answering,
+        mode: AnswerMode.listen,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 初始是盲听默写：给输入框，不给词块
+    expect(find.text('先听发音，再写出英文'), findsOneWidget);
+
+    final chip = find.text('选词');
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip, warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(container.read(quizControllerProvider).mode,
+        AnswerMode.listenAssemble);
+    expect(find.text('call'), findsOneWidget);
+
+    final inputChip = find.text('输入');
+    await tester.ensureVisible(inputChip);
+    await tester.pumpAndSettle();
+    await tester.tap(inputChip, warnIfMissed: false);
+    await tester.pumpAndSettle();
+
+    expect(container.read(quizControllerProvider).mode, AnswerMode.listen);
+    container.dispose();
+  });
+
   testWidgets('拼词候选固定位置：选过后原地变已用占位，不重排', (tester) async {
     final container = await _pump(
       tester,

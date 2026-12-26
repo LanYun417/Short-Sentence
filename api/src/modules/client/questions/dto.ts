@@ -6,11 +6,12 @@ import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-va
 
 /**
  * 作答模式：
- * - input    默写（自己敲出整句，默认）
- * - assemble 拼词（点选词块拼成句子，见 /questions/next 下发的 words）
- * - listen   听力（不显示中文题干，先听发音再默写——与同类闪卡最大的差异点）
+ * - input           默写（自己敲出整句，默认）
+ * - assemble        拼词（点选词块拼成句子，见 /questions/next 下发的 words）
+ * - listen          听力（不显示中文题干，先听发音再默写——与同类闪卡最大的差异点）
+ * - listen_assemble 盲听选词（听力题干 + 点选词块作答：听辨难度同盲听、拼写门槛同拼词）
  */
-export const ANSWER_MODES = ['input', 'assemble', 'listen'] as const;
+export const ANSWER_MODES = ['input', 'assemble', 'listen', 'listen_assemble'] as const;
 export type AnswerMode = (typeof ANSWER_MODES)[number];
 
 /** 提交答案入参。 */
@@ -31,7 +32,8 @@ export class AnswerSentenceDto {
   /**
    * 作答模式（缺省按 input 处理）。
    * 只上报「这次是怎么作答的」，**不传经验值**——经验仍由服务端按模式选规则发放：
-   * 拼词模式的答案就在选项里，识别难度低于默写，故按约六成计算（见 XP_RULES）。
+   * 拼词模式的答案就在选项里，识别难度低于默写，故按约六成计算；
+   * 盲听选词（listen_assemble）听辨难度同盲听但拼写门槛更低，按盲听约八成计算（见 XP_RULES）。
    */
   @IsOptional()
   @IsIn([...ANSWER_MODES], { message: '作答模式不合法' })

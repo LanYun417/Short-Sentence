@@ -440,7 +440,8 @@ export function shuffleWords(sentenceEn: string): string[] {
 
 /**
  * 作答模式 → XP 事件类型。
- * 拼词模式的选项就在眼前，识别难度低于默写，因此经验按约六成发放（数值见 XP_RULES）。
+ * 拼词模式的选项就在眼前，识别难度低于默写，因此经验按约六成发放（数值见 XP_RULES）；
+ * 盲听选词介于「盲听默写」与「拼词」之间，按盲听约八成发放。
  * 客户端只上报「用了哪种模式」，经验值恒由服务端决定。
  */
 /** 东八区偏移（Boss 按自然日切题、按日幂等，必须与服务端其它日期口径一致）。 */
@@ -476,6 +477,12 @@ const XP_EVENT: Record<
     first: 'answer_correct_first',
     review: 'answer_correct_review',
     wrong: 'answer_wrong',
+  },
+  // 盲听选词：听辨难度同盲听，但词块降低了拼写门槛——按盲听约八成发放
+  listen_assemble: {
+    first: 'answer_correct_first_listen_assemble',
+    review: 'answer_correct_review_listen_assemble',
+    wrong: 'answer_wrong_listen_assemble',
   },
 };
 

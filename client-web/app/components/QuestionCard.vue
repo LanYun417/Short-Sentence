@@ -23,7 +23,7 @@ const props = defineProps<{
   submitting: boolean;
   /** 正在拉取下一题（背面显示加载态，到达后翻回正面） */
   loading: boolean;
-  /** 作答模式：input 自己敲，assemble 点选词块 */
+  /** 作答模式：input 自己敲，assemble 点选词块，listen 盲听默写，listen_assemble 盲听选词 */
   mode: AnswerMode;
   /** 是否显示「换一题」（跳过当前题；由页面决定，避免组件里写死请求逻辑） */
   canSkip?: boolean;
@@ -64,15 +64,20 @@ const totalXp = computed(() => (props.result?.xpEarned ?? 0) + (props.result?.go
 
 /**
  * 是否走盲听作答：题干只靠听（后端随题下发仅供朗读的 ttsText），不显示中文释义。
- * 与后端 ANSWER_MODES 的 listen 对应；切换模式不重抽题，仅本地偏好变化。
+ * 与后端 ANSWER_MODES 的 listen / listen_assemble 对应；切换模式不重抽题，仅本地偏好变化。
  */
-const listen = computed(() => props.mode === 'listen');
+const listen = computed(() => props.mode === 'listen' || props.mode === 'listen_assemble');
+
+/** 盲听下是否用「选词」作答（listen_assemble）；否则为盲听默写（listen）。 */
+const listenAssemble = computed(() => props.mode === 'listen_assemble');
 
 /**
- * 是否走拼词作答。
+ * 是否走拼词作答（含盲听选词）。
  * 词块由后端随题下发；万一缺失（旧缓存、接口异常）自动回落到输入框，不至于卡住。
  */
-const assembleMode = computed(() => props.mode === 'assemble' && (props.question.words?.length ?? 0) > 0);
+const assembleMode = computed(
+  () => (props.mode === 'assemble' || props.mode === 'listen_assemble') && (props.question.words?.length ?? 0) > 0,
+);
 
 /**
  * 朗读统一走 useTts（全站同一套嗓音优选与云端静默失败兜底）：
@@ -430,7 +435,9 @@ async function onSubmitReport(): Promise<void> {
 
         <!-- 题干 -->
         <div v-if="listen" class="mb-4 rounded-2xl bg-sky-50 px-4 py-3 text-center dark:bg-sky-900/30">
-          <p class="text-sm text-sky-700 dark:text-sky-200">先听发音，再写出英文</p>
+          <p class="text-sm text-sky-700 dark:text-sky-200">
+            {{ listenAssemble ? '先听发音，再选出英文' : '先听发音，再写出英文' }}
+          </p>
           <div class="mt-2 flex items-center justify-center gap-2">
             <UButton
               size="sm"
@@ -443,6 +450,41 @@ async function onSubmitReport(): Promise<void> {
               播放
             </UButton>
             <UButton v-if="replayed" size="sm" color="neutral" variant="ghost" @click="speak">再听一次</UButton>
+          </div>
+          <!-- 盲听作答方式：输入（默写）/ 选词（点词块拼句，经验略低，界面不提示差异） -->
+          <div
+            class="mt-2 inline-flex items-center rounded-lg bg-white/70 p-0.5 text-xs ring-1 ring-sky-200/70 dark:bg-slate-800/60 dark:ring-sky-800/60"
+            role="radiogroup"
+            aria-label="盲听作答方式"
+          >
+            <button
+              type="button"
+              role="radio"
+              :aria-checked="!listenAssemble"
+              class="rounded-md px-2.5 py-0.5 font-medium transition-colors"
+              :class="
+                !listenAssemble
+                  ? 'bg-sky-500 text-white shadow-sm'
+                  : 'text-sky-700 hover:text-sky-900 dark:text-sky-200 dark:hover:text-white'
+              "
+              @click="emit('change-mode', 'listen')"
+            >
+              输入
+            </button>
+            <button
+              type="button"
+              role="radio"
+              :aria-checked="listenAssemble"
+              class="rounded-md px-2.5 py-0.5 font-medium transition-colors"
+              :class="
+                listenAssemble
+                  ? 'bg-sky-500 text-white shadow-sm'
+                  : 'text-sky-700 hover:text-sky-900 dark:text-sky-200 dark:hover:text-white'
+              "
+              @click="emit('change-mode', 'listen_assemble')"
+            >
+              选词
+            </button>
           </div>
           <p class="mt-1.5 text-[11px] text-slate-400">
             {{ speechSupported ? '实在想不出？切回「输入」即可看题干' : '当前浏览器不支持语音朗读，请切回「输入」' }}
@@ -478,7 +520,9 @@ async function onSubmitReport(): Promise<void> {
         <!-- 作答区：拼词模式点词块，输入模式自己敲 -->
         <div class="mt-4">
           <template v-if="assembleMode">
+            <!-- key 绑定 mode：拼词 ↔ 盲听选词切换时组件重建，清掉上一模式的已选词块（与 answer 重置保持一致） -->
             <AssembleAnswer
+              :key="mode"
               :words="question.words ?? []"
               :word-meanings="question.wordMeanings"
               :disabled="submitting"

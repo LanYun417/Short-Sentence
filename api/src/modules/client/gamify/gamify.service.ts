@@ -66,6 +66,16 @@ export const XP_RULES = {
   answer_correct_review_assemble: 3,
   /** 拼词模式：答错（正反馈相应减少，仍不惩罚） */
   answer_wrong_assemble: 1,
+  /**
+   * 盲听选词（listen_assemble）：首次答对。
+   * 听辨难度同盲听（不给中文题干、不给配图），但选词降低了拼写门槛，
+   * 按盲听约八成发放（8 / 4 / 1），仍低于盲听默写（10 / 5 / 2）。
+   */
+  answer_correct_first_listen_assemble: 8,
+  /** 盲听选词：复习答对 */
+  answer_correct_review_listen_assemble: 4,
+  /** 盲听选词：答错（正反馈相应减少，仍不惩罚） */
+  answer_wrong_listen_assemble: 1,
   /** 收藏一句 */
   favorite: 3,
   /** 完成每日目标 */
@@ -87,8 +97,11 @@ export const XP_EVENT_LABELS: Record<string, string> = {
   answer_correct_review: '复习答对',
   answer_correct_first_assemble: '首次答对（拼词）',
   answer_correct_review_assemble: '复习答对（拼词）',
+  answer_correct_first_listen_assemble: '首次答对（盲听选词）',
+  answer_correct_review_listen_assemble: '复习答对（盲听选词）',
   answer_wrong: '答错安慰奖',
   answer_wrong_assemble: '答错安慰奖（拼词）',
+  answer_wrong_listen_assemble: '答错安慰奖（盲听选词）',
   boss_clear: '每日 Boss 通关',
   favorite: '收藏句子',
   daily_goal: '完成每日目标',

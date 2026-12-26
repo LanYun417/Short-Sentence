@@ -28,12 +28,25 @@ export type DifficultyLevel = (typeof DIFFICULTIES)[number]['value'];
 
 /**
  * 作答模式（与后端 AnswerSentenceDto.mode 对齐）。
- * - input    ：自己敲出整句，经验全额
- * - assemble ：点选打乱词块拼句，上手更轻，经验按约六成发放
+ * - input          ：自己敲出整句，经验全额
+ * - assemble       ：点选打乱词块拼句，上手更轻，经验按约六成发放
+ * - listen         ：盲听默写（只给发音，不给中文题干与配图），经验同默写
+ * - listen_assemble：盲听选词（盲听题干 + 点选词块作答），经验按盲听约八成发放
  */
-export type AnswerMode = 'input' | 'assemble' | 'listen';
+export type AnswerMode = 'input' | 'assemble' | 'listen' | 'listen_assemble';
 
-/** 模式选项（顺序即分段控件的排列，默认档在首位）。 */
+/** 合法作答模式（持久化值校验用，含不单独占分段档位的 listen_assemble）。 */
+const ALL_MODES: readonly AnswerMode[] = ['input', 'assemble', 'listen', 'listen_assemble'];
+
+/** 是否为合法作答模式。 */
+function isAnswerMode(value: string | null): value is AnswerMode {
+  return value !== null && (ALL_MODES as readonly string[]).includes(value);
+}
+
+/**
+ * 顶栏分段控件的模式选项（顺序即排列，默认档在首位）。
+ * listen_assemble 是盲听下的「选词」作答方式，不单独占一档——由盲听块内的「输入 / 选词」切换。
+ */
 export const ANSWER_MODES = [
   { value: 'input', label: '输入', icon: 'i-lucide-keyboard' },
   { value: 'assemble', label: '拼词', icon: 'i-lucide-blocks' },
@@ -61,15 +74,16 @@ function persistDifficulty(cookieValue: Ref<number | null>, value: number): void
   }
 }
 
-/** 读取作答模式偏好（Cookie 优先——SSR 抽题要靠它决定是否下发词块）。 */
+/** 读取作答模式偏好（Cookie 优先——SSR 与首屏渲染都要用；其次 localStorage）。 */
 function readMode(cookieValue: string | null): AnswerMode {
-  if (cookieValue === 'input' || cookieValue === 'assemble') {
+  if (isAnswerMode(cookieValue)) {
     return cookieValue;
   }
   if (typeof localStorage === 'undefined') {
     return 'input';
   }
-  return localStorage.getItem(MODE_KEY) === 'assemble' ? 'assemble' : 'input';
+  const stored = localStorage.getItem(MODE_KEY);
+  return isAnswerMode(stored) ? stored : 'input';
 }
 
 /** 记住作答模式：Cookie（SSR 抽题用）+ localStorage（客户端兜底）。 */
