@@ -36,6 +36,7 @@ import { resolveModel } from '../../common/ai/ai-protocol.js';
 import { Semaphore, withRetry } from '../../common/ai/concurrency.js';
 import { normalizeGeneratedImage } from '../../common/ai/image-normalize.js';
 import { IMAGE_2D_HARD_STYLE } from '../../common/ai/image-style.js';
+import { difficultyByLength, isOutOfSentenceLengthRange } from '../../common/sentence/sentence-level.js';
 import type { SentenceDraft } from '../../common/ai/ai.types.js';
 import { STAGE_COVER_STYLE_SUFFIX } from '../client/stage/stage-stories.js';
 import { ConfigService } from '../config/config.service.js';
@@ -1613,7 +1614,15 @@ export class SentenceGenService implements OnModuleInit {
     // 本批入库时实际生效的文本模型（从模型列表里选的第一个「生文」用途模型），落到每道题上，
     // 后台题库详情里可点开查看该题用的是哪个模型配置、具体模型 ID
     const textModel = resolveModel(this.aiSettings.current.models, 'text');
-    const rows = drafts
+    // 难度阶梯兜底：句长必须落在全局 4~24 词范围（基础 4-8 / 进阶 9-14 / 高阶 15-24），
+    // 模型偶发给出过碎或过长的句子直接丢弃；难度按词数重新硬归一，防止标签与长度错位。
+    const lengthOk = drafts.filter((draft) => !isOutOfSentenceLengthRange(draft.sentenceEn));
+    if (lengthOk.length !== drafts.length) {
+      this.logger.warn(
+        `[SentenceGen] 句长超出 4~24 词阶梯，丢弃 ${drafts.length - lengthOk.length} 条（保留 ${lengthOk.length} 条）`,
+      );
+    }
+    const rows = lengthOk
       // 英文为空 / 中文释义为空都直接丢弃：
       // 过去中文缺失时用 `draft.translationZh || draft.sentenceEn` 兜底，
       // 结果「中文释义」字段里会显示一句英文（2026-10-24 发现的数据质量漏洞）。
@@ -1631,7 +1640,7 @@ export class SentenceGenService implements OnModuleInit {
           draft.scenePrompt.trim().length > 0 ? draft.scenePrompt : this.defaultScenePrompt(draft.sentenceEn);
         return {
           categoryId,
-          difficulty: Math.min(3, Math.max(1, draft.difficulty || 2)),
+          difficulty: difficultyByLength(draft.sentenceEn),
           sentenceEn: draft.sentenceEn.trim(),
           // 备用答案落库为 JSON 字符串（判定时解析）；没有等价表达时留 null
           alternateAnswers:

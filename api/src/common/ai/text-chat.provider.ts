@@ -16,6 +16,7 @@ import { AiBudgetService } from './ai-budget.service.js';
 import { AiSettingsService } from './ai-settings.service.js';
 import { resolveModel } from './ai-protocol.js';
 import { extractJson, validateStageRounds, type StageRound } from '../stage/stage-rounds.js';
+import { difficultyByLength } from '../sentence/sentence-level.js';
 import { type ApiFormat, buildChatRequest, normalizeApiFormat, parseChatResponse } from './ai-protocol.js';
 import {
   AiProviderError,
@@ -261,37 +262,43 @@ function parseAlternates(value: unknown, max = 5): string[] {
 }
 
 /**
- * 难度分级标准：生题（generate）与优化（polish）共用同一套。
+ * 难度分级标准：生题（generate）、优化（polish）、审核（review）共用同一套。
  *
- * **难度由词汇与语法决定，不由句子长短决定**——6 词的习语是 3 档，6 词的日常请求是 1 档。
- * 两处各写一套必然漂移，所以集中在这里。提示词统一用英文：上游模型对英文指令的遵循度更高。
+ * **难度 = 句长阶梯 + 语法复杂度同步递增**：
+ * - 1 基础：4~8 词，单一简单句，A1-A2 高频词，只允许一般现在/一般过去/情态动词；
+ * - 2 进阶：9~14 词，恰好多一个复杂度台阶（一个从句/连接词、进行/完成时、被动、常见短语动词之一）；
+ * - 3 高阶：15~24 词，两个及以上复杂度标记（从句嵌套、复合时态、抽象名词、习语），仍是自然口语。
+ * 词数是硬边界（由 `common/sentence/sentence-level.ts` 在服务端再兜一层归一）；
+ * 语法层级由提示词与审核把关。
  *
- * ⚠️ 这里**刻意不写成品例句**：早期版本给了 "Could you open the window?" 之类的完整句子，
- * 结果模型把它们（及近似变体）直接当素材复述进题库（2026-10-24 实测：题库里出现
- * "I'm running late, so I'll grab a coffee on the way."，正是当时的反例原文）。
- * 现在只描述**结构特征**，并在末尾明确禁止照抄示例。
+ * ⚠️ 这里**刻意不写成品例句**：早期版本给了完整例句，结果模型把例句复述进题库。
+ * 只描述结构特征，并在末尾明确禁止照抄指令里的示例。
  */
 const DIFFICULTY_RULES = [
-  'DIFFICULTY IS DECIDED BY VOCABULARY AND GRAMMAR, NOT BY SENTENCE LENGTH',
-  '(length is a consequence, not a criterion).',
+  'DIFFICULTY LADDER = LENGTH + GRAMMAR TOGETHER. A higher level MUST be BOTH longer and grammatically more complex.',
+  "Word counts are HARD limits; contractions (don't) and hyphenated words (well-known) count as ONE word.",
   '',
-  'Level 1 (basic):',
+  'Level 1 (basic) — 4 to 8 words, ONE simple sentence:',
   '- Vocabulary: only the most frequent everyday words (CEFR A1-A2: time, want, help, busy, sure, cold).',
-  '- Grammar: present simple, past simple, and simple modals (can, must). One simple sentence.',
-  '- Forbidden: subordinate clauses, perfect tenses, passive voice, idioms, figurative phrasal verbs.',
-  '- Typical shape: one subject + one verb + one object or adverbial, with no connector.',
-  '- These sentences will naturally be short (usually 5-8 words), but do NOT label a level-2 sentence as',
-  '  level 1 just because it is short.',
-  '- Anything containing a "so / because / if" clause, a progressive or perfect tense, a passive, or a',
-  '  figurative phrasal verb is AT LEAST level 2, no matter how short.',
+  '- Grammar: present simple, past simple, or one simple modal (can, must). One subject-verb core, no connector.',
+  '- Forbidden: subordinate/relative clauses, progressive or perfect tenses, passive voice, idioms, phrasal verbs.',
+  '- Shape: subject + verb + object/adverbial (a short adverbial is fine). MUST be 4-8 words.',
   '',
-  'Level 2 (intermediate): any ONE of - a common word beyond the most frequent range, one clause or connector,',
-  'one of progressive / perfect / passive, a common phrasal verb.',
+  'Level 2 (intermediate) — 9 to 14 words, exactly ONE step beyond basic:',
+  '- Vocabulary: everyday words plus one or two common A2-B1 words.',
+  '- Grammar: exactly ONE of — a single clause/connector (because, if, when, but, so, after, before),',
+  '  OR one progressive/perfect tense, OR one passive voice, OR one common literal phrasal verb.',
+  '- Do NOT stack two complex structures. MUST be 9-14 words.',
   '',
-  'Level 3 (advanced): abstract nouns, idioms or figurative phrasal verbs, subjunctive mood, multiple clauses,',
-  'complex tense combinations.',
+  'Level 3 (advanced) — 15 to 24 words, TWO or more complexity markers:',
+  '- Vocabulary: B1-B2 words, abstract nouns, or an idiom / figurative phrasal verb.',
+  '- Grammar: two clauses (relative or subordinate clause + main clause), or a complex tense combination',
+  '  (perfect + progressive/passive), or conditional/subjunctive, or multiple connectors.',
+  '- MUST be 15-24 words, and must still sound like natural spoken English, not a written essay.',
   '',
-  'When unsure, choose 2 rather than 1. Never disguise a hard sentence as easy by shortening it.',
+  'Word count defines the level: 4-8 words = level 1; 9-14 words = level 2; 15-24 words = level 3.',
+  'When unsure, adjust the sentence so it genuinely fits its level band and grammar tier instead of',
+  'padding with filler or cramming a complex structure into a short sentence.',
   'These rules describe STRUCTURE only. Never output an example from these instructions, or a close',
   'variant of one, as a real item.',
 ].join('\n');
@@ -309,7 +316,10 @@ const POLISH_SYSTEM_PROMPT = [
   '   Do not add slang, rare expressions or internet speak.',
   '2. translationZh: remove translationese; follow Chinese word order and collocations;',
   '   the Chinese alone must be understandable.',
-  '3. difficulty: re-judge with the rules below (the original label may be wrong; do not copy it).',
+  '3. difficulty AND sentence length: re-judge the difficulty with the rules below, then MAKE THE SENTENCE FIT',
+  '   that level: level 1 = 4-8 words simple, level 2 = 9-14 words with one complexity step, level 3 = 15-24 words',
+  '   with two or more complexity markers. If a draft falls outside its band, rewrite it naturally — shrink for',
+  '   lower levels or expand with a meaningful clause/detail for higher levels; never pad with filler.',
   '4. ipa: British IPA consistent with the rewritten English.',
   '5. scenePrompt: keep it a PURE FLAT 2D ANIMATION cartoon of TWO PEOPLE talking in the matching scene; fix it if it no longer matches.',
   '6. categoryName: keep the original Chinese category name unless clearly wrong.',
@@ -368,8 +378,11 @@ const REVIEW_SYSTEM_PROMPT = [
   '   unclear, or does not match the English.',
   '3. The Chinese alone is not understandable (not self-contained), or key information is missing so the',
   '   meaning is ambiguous. A compressed phrase without a predicate counts as broken.',
-  '4. The difficulty label clearly contradicts the content (a clause / perfect tense / idiom in level 1,',
-  '   or a trivial sentence in level 3).',
+  '4. The difficulty label contradicts BOTH the word-count band and the grammar tier for that level:',
+  '   level 1 must be 4-8 words and simple; level 2 must be 9-14 words with exactly one complexity step;',
+  '   level 3 must be 15-24 words with two or more complexity markers. Reject e.g. a clause / perfect tense /',
+  '   idiom in level 1, a trivial 5-word sentence labelled 3, a 12-word sentence labelled 1, or any sentence',
+  '   longer than 24 words.',
   '5. Content unsuitable for a language-learning app: sensitive, vulgar, misleading, factually wrong,',
   '   or advertising a specific brand.',
   '6. Too empty to stand alone as a question (e.g. a bare one-word acknowledgement).',
@@ -808,11 +821,13 @@ export class TextChatProvider implements SentenceGenProvider {
       '',
       DIFFICULTY_RULES,
       '',
-      '4. Distribution: about 40% level 1, 40% level 2, 20% level 3.',
+      '4. Distribution: about 40% level 1, 40% level 2, 20% level 3. Word count MUST match the level:',
+      '   level 1 = 4-8 words, level 2 = 9-14 words, level 3 = 15-24 words (hard limits).',
       focusDifficulty
-        ? `   THIS BATCH MUST BE ALL LEVEL ${focusDifficulty}. Every item has to satisfy that level's vocabulary` +
-          ' and grammar rules above. Do not fake an easy level by merely shortening a hard sentence.'
-        : '   All three levels must appear; do not pile everything into level 2.',
+        ? `   THIS BATCH MUST BE ALL LEVEL ${focusDifficulty}. Every item must satisfy that level's word-count band` +
+          ' (4-8 / 9-14 / 15-24 words) AND grammar/vocabulary rules above. Never mislabel a longer or shorter' +
+          ' sentence as the target level.'
+        : '   All three levels must appear in roughly those proportions; do not pile everything into level 2.',
       '5. sentenceEn must be natural spoken English with complete meaning. Do not drop words in the name of',
       '   "casual", and avoid rare words and slang.',
       '6. scenePrompt: a PURE FLAT 2D ANIMATION illustration of TWO PEOPLE talking in that specific scene',
@@ -883,7 +898,7 @@ export class TextChatProvider implements SentenceGenProvider {
         ipa: str(raw.ipa, 200),
         explanation: str(raw.explanation, 500),
         scenePrompt: str(raw.scenePrompt, 500),
-        difficulty: this.clampDifficulty(raw.difficulty),
+        difficulty: difficultyByLength(str(raw.sentenceEn, 300)),
         categoryName: str(raw.categoryName, 50) || drafts[index].categoryName,
         // 优化改写常会调整句子表达，备用答案以改写后的为准；模型漏掉时回退生题阶段的版本
         alternateAnswers: withFallback(draft(index), raw.alternateAnswers, drafts[index].alternateAnswers),
@@ -1763,19 +1778,10 @@ export class TextChatProvider implements SentenceGenProvider {
         ipa: str(draft.ipa, 200),
         explanation: str(draft.explanation, 500),
         scenePrompt: str(draft.scenePrompt, 500),
-        difficulty: this.clampDifficulty(draft.difficulty),
+        difficulty: difficultyByLength(sentenceEn),
         categoryName: str(draft.categoryName, 50),
       });
     }
     return drafts;
-  }
-
-  /** 难度归一到 1~3（非法值按 2 处理）。 */
-  private clampDifficulty(value: unknown): number {
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) {
-      return 2;
-    }
-    return Math.min(3, Math.max(1, Math.floor(parsed)));
   }
 }
