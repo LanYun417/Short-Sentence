@@ -4,7 +4,6 @@
   "description": "蓝云后台管理系统（LYAdmin）后端服务 · NestJS 12 + Prisma 7 + MySQL 8",
   "author": "LYAdmin Team",
   "private": true,
-  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "nest build",

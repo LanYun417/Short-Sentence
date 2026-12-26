@@ -16,7 +16,6 @@
   <img src="https://img.shields.io/badge/Prisma-7-2d3748" alt="Prisma" height="20">
   <img src="https://img.shields.io/badge/MySQL-8-4479a1" alt="MySQL" height="20">
   <img src="https://img.shields.io/badge/node-%3E%3D24-339933" alt="Node" height="20">
-  <img src="https://img.shields.io/badge/License-MIT-green" alt="License" height="20">
 </p>
 
 > 一个仓库、一套后端、四个用户入口：视觉场景英语闪卡「短句」，把「看中文 → 默写英文 → 场景配图 → 间隔复习」做成每天几分钟的学习闭环。
@@ -269,6 +268,6 @@ npm run guard:deps && npm run guard:imports && npm run guard:locale \
 
 **Q：新增了接口但文档页看不到？** 执行 `npm run docs:gen`（`api` 的 `build` 会自动跑），接口清单由控制器源码生成。
 
-## 许可
+## 版权
 
-[MIT](./LICENSE)
+本项目为闭源私有项目，保留所有权利（All rights reserved）。

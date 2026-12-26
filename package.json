@@ -4,7 +4,6 @@
   "private": true,
   "description": "蓝云后台管理系统（LYAdmin）· 单仓工程规范根目录",
   "author": "LYAdmin Team",
-  "license": "MIT",
   "scripts": {
     "prepare": "husky",
     "lint": "eslint . --max-warnings 0",
